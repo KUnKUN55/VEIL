@@ -1,0 +1,526 @@
+import React, { useEffect, useState } from 'react';
+import {
+  getAllScenarios,
+  t,
+  type Locale,
+} from '@veil/game-core';
+import {
+  Copy,
+  Check,
+  Crown,
+  Wifi,
+  WifiOff,
+  Play,
+  LogOut,
+  ShieldAlert,
+  Users,
+} from 'lucide-react';
+import {
+  onlineGameController,
+  type OnlineControllerSnapshot,
+} from '../controllers/OnlineGameController';
+import { UI_TEXT, pickText } from '../i18n/translations';
+
+interface OnlineLobbyViewProps {
+  locale: Locale;
+  initialScenarioId: string;
+  initialRoomCode?: string;
+  onlineSnap: OnlineControllerSnapshot;
+}
+
+export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
+  locale,
+  initialScenarioId,
+  initialRoomCode,
+  onlineSnap,
+}) => {
+  const scenarios = getAllScenarios();
+  const [hostName, setHostName] = useState('');
+  const [joinName, setJoinName] = useState('');
+  const [joinCode, setJoinCode] = useState(initialRoomCode ?? '');
+  const [createScenarioId, setCreateScenarioId] = useState(initialScenarioId);
+  const [submitting, setSubmitting] = useState(false);
+  const [localErr, setLocalErr] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (initialRoomCode) setJoinCode(initialRoomCode);
+  }, [initialRoomCode]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalErr(null);
+    setSubmitting(true);
+    try {
+      await onlineGameController.createRoom({
+        hostName: hostName.trim() || (locale === 'th' ? 'เจ้าบ้าน' : 'Host'),
+        scenarioId: createScenarioId,
+        locale,
+      });
+    } catch (err) {
+      setLocalErr(err instanceof Error ? err.message : 'Failed to create room');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleJoin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!joinCode.trim()) return;
+    setLocalErr(null);
+    setSubmitting(true);
+    try {
+      await onlineGameController.joinRoom({
+        roomCode: joinCode.trim().toUpperCase(),
+        playerName: joinName.trim() || (locale === 'th' ? 'ผู้สืบสวน' : 'Investigator'),
+      });
+    } catch (err) {
+      setLocalErr(err instanceof Error ? err.message : 'Failed to join room');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const lobby = onlineSnap.lobby;
+  const selfPlayer = lobby?.players.find((p) => p.id === onlineSnap.selfPlayerId);
+  const isHost = Boolean(selfPlayer?.isHost);
+  const activeScenario =
+    scenarios.find((s) => s.id === lobby?.scenarioId) ?? scenarios[0]!;
+  const inviteUrl =
+    lobby && typeof window !== 'undefined'
+      ? `${window.location.origin}/?room=${lobby.roomCode}`
+      : '';
+
+  const copyInvite = async () => {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard restriction
+    }
+  };
+
+  // IN-LOBBY VIEW
+  if (lobby) {
+    const canStart =
+      isHost &&
+      lobby.players.length >= activeScenario.minPlayers &&
+      lobby.players.length <= activeScenario.maxPlayers &&
+      lobby.players.every((p) => p.isHost || p.isReady);
+
+    const hostOffline = lobby.players.some((p) => p.isHost && !p.isConnected);
+
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#A98C57]/25 pb-6 md:flex-row md:items-center">
+          <div>
+            <div className="flex items-center gap-3 font-archive text-xs text-[#C7AB74]">
+              <span className="inline-flex items-center gap-1.5">
+                {onlineSnap.connectionStatus === 'CONNECTED' ? (
+                  <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+                ) : (
+                  <WifiOff className="h-3.5 w-3.5 text-amber-400" />
+                )}
+                {onlineSnap.connectionStatus}
+              </span>
+              {onlineSnap.latencyMs !== null && (
+                <span className="text-[#8A857C]">{onlineSnap.latencyMs}ms</span>
+              )}
+            </div>
+            <h1 className="mt-2 font-editorial text-3xl text-[#E5DEC9]">
+              {locale === 'th' ? 'ห้องเตรียมการสืบสวนออนไลน์' : 'Online Investigation Lobby'}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="border border-[#C7AB74]/50 bg-[#141417] px-4 py-2 text-center">
+              <span className="block font-archive text-[10px] tracking-[0.2em] text-[#8A857C]">
+                ROOM CODE
+              </span>
+              <span className="font-archive text-xl font-semibold tracking-[0.28em] text-[#E5DEC9]">
+                {lobby.roomCode}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={copyInvite}
+              className="veil-btn-secondary cursor-pointer inline-flex items-center gap-2 px-4 py-3 font-archive text-xs uppercase"
+            >
+              {copied ? (
+                <Check className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <Copy className="h-4 w-4 text-[#C7AB74]" />
+              )}
+              <span>
+                {copied
+                  ? locale === 'th'
+                    ? 'คัดลอกลิงก์แล้ว'
+                    : 'Copied Link'
+                  : locale === 'th'
+                    ? 'คัดลอกลิงก์เชิญ'
+                    : 'Copy Invite Link'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onlineGameController.leaveRoom()}
+              className="cursor-pointer inline-flex items-center gap-1.5 border border-[#8C2733]/60 px-3 py-3 font-archive text-xs text-[#E5B8BE] hover:bg-[#6E1F28]/40"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>{locale === 'th' ? 'ออก' : 'Leave'}</span>
+            </button>
+          </div>
+        </div>
+
+        {(onlineSnap.lastError || localErr) && (
+          <div className="mb-6 flex items-center gap-2 border border-[#942A36] bg-[#211013] px-4 py-3 text-sm text-[#F4C4C9]">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>{onlineSnap.lastError || localErr}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Player Roster */}
+          <div className="dossier-sheet p-6 lg:col-span-5">
+            <div className="flex items-center justify-between border-b border-[#A98C57]/20 pb-3">
+              <h2 className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
+                <Users className="h-4 w-4" />
+                {locale === 'th' ? 'ผู้ร่วมสืบสวน' : 'INVESTIGATORS'} ({lobby.players.length}/8)
+              </h2>
+              <span className="font-archive text-[11px] text-[#8A857C]">
+                {locale === 'th' ? 'ต้องการ 2–8 คน' : '2–8 Players'}
+              </span>
+            </div>
+
+            <ul className="mt-4 space-y-2.5">
+              {lobby.players.map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center justify-between border border-[#A98C57]/15 bg-[#0F0E12] px-3.5 py-2.5"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        p.isConnected ? 'bg-emerald-400' : 'bg-[#8A857C]'
+                      }`}
+                    />
+                    <span className="text-sm font-medium text-[#E5DEC9]">
+                      {p.name}
+                      {p.id === onlineSnap.selfPlayerId && (
+                        <span className="ml-1.5 font-archive text-[10px] text-[#A98C57]">
+                          ({locale === 'th' ? 'คุณ' : 'YOU'})
+                        </span>
+                      )}
+                    </span>
+                    {p.isHost && (
+                      <Crown
+                        className="h-3.5 w-3.5 text-[#C7AB74]"
+                        aria-label="Host"
+                      />
+                    )}
+                  </div>
+
+                  <span
+                    className={`font-archive text-[11px] uppercase ${
+                      p.isHost || p.isReady ? 'text-[#C7AB74]' : 'text-[#8A857C]'
+                    }`}
+                  >
+                    {p.isHost
+                      ? 'HOST'
+                      : p.isReady
+                        ? locale === 'th'
+                          ? 'พร้อมแล้ว'
+                          : 'READY'
+                        : locale === 'th'
+                          ? 'รอเตรียมตัว'
+                          : 'WAITING'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-6 space-y-3 border-t border-[#A98C57]/20 pt-4">
+              {!isHost && selfPlayer && (
+                <button
+                  type="button"
+                  onClick={() => onlineGameController.setReady(!selfPlayer.isReady)}
+                  className={`w-full cursor-pointer py-3 font-archive text-xs tracking-[0.2em] uppercase ${
+                    selfPlayer.isReady ? 'veil-btn-secondary' : 'veil-btn-primary'
+                  }`}
+                >
+                  {selfPlayer.isReady
+                    ? locale === 'th'
+                      ? 'ยกเลิกสถานะพร้อม'
+                      : 'Cancel Ready'
+                    : locale === 'th'
+                      ? 'ยืนยันพร้อมเริ่มเกม'
+                      : 'Mark Ready'}
+                </button>
+              )}
+
+              {hostOffline && !isHost && (
+                <button
+                  type="button"
+                  onClick={() => onlineGameController.claimHostIfOffline()}
+                  className="veil-btn-secondary w-full cursor-pointer py-2 font-archive text-xs uppercase"
+                >
+                  {locale === 'th' ? 'ขอรับสิทธิ์ Host (Host เดิมหลุดการเชื่อมต่อ)' : 'Claim Host (Host Offline)'}
+                </button>
+              )}
+
+              {isHost && (
+                <button
+                  type="button"
+                  disabled={!canStart}
+                  onClick={() => onlineGameController.startGame()}
+                  className="veil-btn-primary w-full cursor-pointer inline-flex items-center justify-center gap-2 py-3.5 font-archive text-xs tracking-[0.22em] uppercase disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Play className="h-4 w-4" />
+                  <span>
+                    {lobby.players.length < 2
+                      ? locale === 'th'
+                        ? 'รอผู้เล่นอย่างน้อย 2 คน'
+                        : 'Waiting for 2+ Players'
+                      : !canStart
+                        ? locale === 'th'
+                          ? 'รอทุกคนกดพร้อม'
+                          : 'Waiting for Everyone Ready'
+                        : locale === 'th'
+                          ? 'เริ่มเปิดแฟ้มคดี'
+                          : 'START INVESTIGATION'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Scenario & Room Settings */}
+          <div className="dossier-sheet p-6 lg:col-span-7">
+            <h2 className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
+              {locale === 'th' ? 'แฟ้มคดีที่เลือก' : 'SELECTED CASE SCENARIO'}
+            </h2>
+
+            <div className="mt-4 overflow-hidden border border-[#A98C57]/25 bg-[#0E0D11]">
+              <div className="relative h-44">
+                <img
+                  src={activeScenario.coverArtwork}
+                  alt={t(activeScenario.title, locale)}
+                  className="h-full w-full object-cover opacity-80"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0E0D11] via-transparent to-transparent" />
+                <div className="absolute bottom-3 left-4 right-4">
+                  <span className="font-archive text-[11px] text-[#C7AB74]">
+                    {activeScenario.code} · {pickText(UI_TEXT.categories[activeScenario.category], locale)}
+                  </span>
+                  <h3 className="font-editorial text-2xl text-[#E5DEC9]">
+                    {t(activeScenario.title, locale)}
+                  </h3>
+                </div>
+              </div>
+              <p className="p-4 text-sm leading-relaxed text-[#CFC5AB]">
+                {t(activeScenario.shortDescription, locale)}
+              </p>
+            </div>
+
+            {isHost && (
+              <div className="mt-5 space-y-4">
+                <div>
+                  <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                    {locale === 'th' ? 'เปลี่ยนแฟ้มคดี (เฉพาะ Host)' : 'Change Scenario (Host Only)'}
+                  </label>
+                  <select
+                    value={lobby.scenarioId}
+                    onChange={(e) => onlineGameController.selectScenario(e.target.value)}
+                    className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+                  >
+                    {scenarios.map((sc) => (
+                      <option key={sc.id} value={sc.id}>
+                        {sc.code} — {t(sc.title, locale)} ({pickText(UI_TEXT.categories[sc.category], locale)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                    {locale === 'th' ? 'จังหวะเวลาอภิปราย' : 'Discussion Pace'}
+                  </label>
+                  <div className="mt-1.5 grid grid-cols-3 gap-2">
+                    {[
+                      { mult: 0.75, th: 'กระชับ (0.75x)', en: 'Brisk (0.75x)' },
+                      { mult: 1, th: 'มาตรฐาน (1x)', en: 'Standard (1x)' },
+                      { mult: 1.5, th: 'เจาะลึก (1.5x)', en: 'Deep (1.5x)' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.mult}
+                        type="button"
+                        onClick={() =>
+                          onlineGameController.updateSettings({
+                            discussionTimeMultiplier: opt.mult,
+                          })
+                        }
+                        className={`cursor-pointer border py-2 font-archive text-xs ${
+                          lobby.settings.discussionTimeMultiplier === opt.mult
+                            ? 'border-[#C7AB74] bg-[#6E1F28]/60 text-[#E5DEC9]'
+                            : 'border-[#A98C57]/25 bg-[#111014] text-[#8A857C]'
+                        }`}
+                      >
+                        {locale === 'th' ? opt.th : opt.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // CREATE / JOIN ENTRY VIEW
+  return (
+    <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
+      <div className="mb-8 border-b border-[#A98C57]/25 pb-6">
+        <p className="font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
+          MODE A · ONLINE MULTIPLAYER
+        </p>
+        <h1 className="mt-2 font-editorial text-3xl text-[#E5DEC9] sm:text-4xl">
+          {locale === 'th' ? 'ห้องสืบสวนออนไลน์แบบ Real-time' : 'Real-Time Online Rooms'}
+        </h1>
+        <p className="mt-2 text-sm text-[#CFC5AB]/80">
+          {locale === 'th'
+            ? 'สร้างห้องชั่วคราวบน Cloudflare Durable Objects โดยไม่ต้องสมัครสมาชิกหรือเก็บฐานข้อมูลถาวร รองรับการรีเฟรชหน้าแล้วกลับเข้าห้องเดิมอัตโนมัติ'
+            : 'Ephemeral rooms coordinated via Cloudflare Durable Objects — zero accounts, zero permanent database, automatic refresh reconnection.'}
+        </p>
+      </div>
+
+      {(onlineSnap.lastError || localErr) && (
+        <div className="mb-6 flex items-center gap-2 border border-[#942A36] bg-[#211013] px-4 py-3 text-sm text-[#F4C4C9]">
+          <ShieldAlert className="h-4 w-4 shrink-0" />
+          <span>{onlineSnap.lastError || localErr}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        {/* Create Room */}
+        <form onSubmit={handleCreate} className="dossier-sheet flex flex-col justify-between p-6 sm:p-7">
+          <div className="space-y-4">
+            <span className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
+              01 // {locale === 'th' ? 'สร้างห้องใหม่' : 'CREATE ROOM'}
+            </span>
+            <h2 className="font-editorial text-2xl text-[#E5DEC9]">
+              {locale === 'th' ? 'เปิดห้องสืบสวนในฐานะ Host' : 'Host a New Case Room'}
+            </h2>
+
+            <div>
+              <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                {locale === 'th' ? 'ชื่อของคุณ' : 'Your Display Name'}
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={28}
+                value={hostName}
+                onChange={(e) => setHostName(e.target.value)}
+                placeholder={locale === 'th' ? 'เช่น สารวัตรกานต์' : 'e.g. Detective Karn'}
+                className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                {locale === 'th' ? 'เลือกแฟ้มคดีเริ่มต้น' : 'Initial Case Scenario'}
+              </label>
+              <select
+                value={createScenarioId}
+                onChange={(e) => setCreateScenarioId(e.target.value)}
+                className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+              >
+                {scenarios.map((sc) => (
+                  <option key={sc.id} value={sc.id}>
+                    {sc.code} — {t(sc.title, locale)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="veil-btn-primary mt-6 w-full cursor-pointer py-3 font-archive text-xs tracking-[0.22em] uppercase disabled:opacity-50"
+          >
+            {submitting
+              ? locale === 'th'
+                ? 'กำลังสร้างห้อง...'
+                : 'Creating Room...'
+              : locale === 'th'
+                ? 'สร้างห้องและรับรหัสเชิญ'
+                : 'CREATE ROOM'}
+          </button>
+        </form>
+
+        {/* Join Room */}
+        <form onSubmit={handleJoin} className="dossier-sheet flex flex-col justify-between p-6 sm:p-7">
+          <div className="space-y-4">
+            <span className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
+              02 // {locale === 'th' ? 'เข้าร่วมห้องด้วยรหัส' : 'JOIN ROOM'}
+            </span>
+            <h2 className="font-editorial text-2xl text-[#E5DEC9]">
+              {locale === 'th' ? 'กรอกรหัสห้อง 6 หลักจากเพื่อน' : 'Enter 6-Character Room Code'}
+            </h2>
+
+            <div>
+              <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                {locale === 'th' ? 'รหัสห้อง (Room Code)' : 'Room Code'}
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={8}
+                value={joinCode}
+                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                placeholder="VEIL42"
+                className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 font-archive text-base tracking-[0.28em] text-[#E5DEC9] uppercase focus:border-[#C7AB74] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                {locale === 'th' ? 'ชื่อของคุณ' : 'Your Display Name'}
+              </label>
+              <input
+                type="text"
+                required
+                maxLength={28}
+                value={joinName}
+                onChange={(e) => setJoinName(e.target.value)}
+                placeholder={locale === 'th' ? 'เช่น นลินี' : 'e.g. Nalinee'}
+                className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="veil-btn-secondary mt-6 w-full cursor-pointer py-3 font-archive text-xs tracking-[0.22em] uppercase disabled:opacity-50"
+          >
+            {submitting
+              ? locale === 'th'
+                ? 'กำลังเชื่อมต่อ...'
+                : 'Joining...'
+              : locale === 'th'
+                ? 'เข้าร่วมห้อง'
+                : 'JOIN ROOM'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};

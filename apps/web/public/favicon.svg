@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <rect width="120" height="120" fill="#0B0B0D"/>
+  <!-- Outer archival hairline frame -->
+  <rect x="8" y="8" width="104" height="104" stroke="#A98C57" stroke-opacity="0.35" stroke-width="1"/>
+  <!-- Left & Right parted veil curtains forming negative-space doorway & Serif V -->
+  <path d="M24 22H44L60 76L76 22H96L64.5 98H55.5L24 22Z" fill="#E5DEC9"/>
+  <!-- Parted curtain slit / doorway light negative space inside the V -->
+  <path d="M58.5 22H61.5V66L60 71L58.5 66V22Z" fill="#A98C57"/>
+  <!-- Subtle burgundy wax seal bar at apex -->
+  <rect x="52" y="102" width="16" height="2" fill="#8C2733"/>
+</svg>

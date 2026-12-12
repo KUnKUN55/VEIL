@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "veil-realtime",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "VEIL_ROOM",
+        "class_name": "VeilRoomDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["VeilRoomDO"]
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGIN": "*",
+    "ROOM_TTL_MS": "7200000",
+    "ENDED_ROOM_TTL_MS": "1800000"
+  }
+}
