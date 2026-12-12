@@ -1,61 +1,100 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  getAllScenarios,
-  registerCustomScenario,
+  PUBLIC_CASE_CATALOG,
   t,
   type Locale,
-  type ScenarioCategory,
-  type ScenarioDefinition,
-} from '@veil/game-core';
-import { Users, Clock, AlertTriangle, Upload, X, CheckCircle2 } from 'lucide-react';
+  type PublicCaseSummary,
+} from '@veil/game-core/public';
+import {
+  Users,
+  Clock,
+  AlertTriangle,
+  Upload,
+  X,
+  CheckCircle2,
+  Lock,
+  Shuffle,
+  Shield,
+} from 'lucide-react';
 import { UI_TEXT, pickText } from '../i18n/translations';
+import { soundEngine } from '../audio/SoundEngine';
+import { localGameController } from '../controllers/LocalGameController';
+import { onlineGameController } from '../controllers/OnlineGameController';
 
 interface ScenarioLibraryViewProps {
   locale: Locale;
-  onLaunchScenario: (scenarioId: string, mode: 'ONLINE' | 'LOCAL') => void;
+  onLaunchScenario: (
+    scenarioId: string | 'RANDOM',
+    mode: 'ONLINE' | 'LOCAL'
+  ) => void;
 }
 
 export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
   locale,
   onLaunchScenario,
 }) => {
-  const [categoryFilter, setCategoryFilter] = useState<'ALL' | ScenarioCategory>('ALL');
+  const [cases, setCases] = useState<PublicCaseSummary[]>(PUBLIC_CASE_CATALOG);
   const [playerFilter, setPlayerFilter] = useState<number>(0);
-  const [selected, setSelected] = useState<ScenarioDefinition | null>(null);
+  const [difficultyFilter, setDifficultyFilter] = useState<
+    'ALL' | PublicCaseSummary['difficulty']
+  >('ALL');
+  const [durationFilter, setDurationFilter] = useState<'ALL' | 'SHORT' | 'LONG'>('ALL');
+  const [selected, setSelected] = useState<PublicCaseSummary | null>(null);
   const [importStatus, setImportStatus] = useState<{ ok: boolean; msg: string } | null>(null);
-  const [refreshTick, setRefreshTick] = useState(0);
 
-  const scenarios = useMemo(() => {
-    void refreshTick;
-    return getAllScenarios().filter((sc) => {
-      if (categoryFilter !== 'ALL' && sc.category !== categoryFilter) return false;
-      if (playerFilter > 0 && (playerFilter < sc.minPlayers || playerFilter > sc.maxPlayers)) {
+  useEffect(() => {
+    void onlineGameController.fetchPublicCases().then((fetched) => {
+      if (fetched.length > 0) setCases(fetched);
+    });
+  }, []);
+
+  /**
+   * STRICTLY SPOILER-FREE FILTERING (Section 3):
+   * Filters ONLY by player count, duration, and difficulty — NEVER by hidden genre or truth category!
+   */
+  const filteredCases = useMemo(() => {
+    return cases.filter((item) => {
+      if (
+        playerFilter > 0 &&
+        (playerFilter < item.minPlayers || playerFilter > item.maxPlayers)
+      ) {
+        return false;
+      }
+      if (difficultyFilter !== 'ALL' && item.difficulty !== difficultyFilter) {
+        return false;
+      }
+      if (durationFilter === 'SHORT' && item.estimatedMinutes > 30) {
+        return false;
+      }
+      if (durationFilter === 'LONG' && item.estimatedMinutes <= 30) {
         return false;
       }
       return true;
     });
-  }, [categoryFilter, playerFilter, refreshTick]);
+  }, [cases, playerFilter, difficultyFilter, durationFilter]);
 
   const handleImportJson = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as ScenarioDefinition;
-      const validation = registerCustomScenario(parsed);
-      if (validation.valid) {
+      const result = await localGameController.importCustomScenarioJson(text);
+      if (result.ok && result.summary) {
+        setCases((prev) => [
+          ...prev.filter((c) => c.id !== result.summary!.id),
+          result.summary!,
+        ]);
         setImportStatus({
           ok: true,
           msg:
             locale === 'th'
-              ? `นำเข้า Scenario "${t(parsed.title, locale)}" สำเร็จและผ่านการตรวจสอบความถูกต้อง`
-              : `Imported & validated scenario "${t(parsed.title, locale)}".`,
+              ? `นำเข้าแฟ้ม "${result.summary.code} — ${t(result.summary.title, locale)}" สำเร็จและผ่าน Spoiler Audit แล้ว`
+              : `Imported "${result.summary.code} — ${t(result.summary.title, locale)}" — passed Spoiler Audit.`,
         });
-        setRefreshTick((n) => n + 1);
       } else {
         setImportStatus({
           ok: false,
-          msg: validation.issues.map((i) => `${i.code}: ${i.message}`).join(' | '),
+          msg: result.errorMessage || 'Scenario failed validation or Spoiler Audit',
         });
       }
     } catch (err) {
@@ -67,35 +106,28 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
     e.target.value = '';
   };
 
-  const categoryChoices: ('ALL' | ScenarioCategory)[] = [
-    'ALL',
-    'ACCIDENT_MYSTERY',
-    'UNCONSCIOUS_KILLER',
-    'SUPERNATURAL_MYSTERY',
-    'MEMORY_FRAGMENTATION',
-    'MURDER_MYSTERY',
-  ];
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+      {/* Header */}
       <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#A98C57]/25 pb-6 md:flex-row md:items-end">
         <div>
-          <p className="font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
-            CASE ARCHIVE // SCENARIO LIBRARY
+          <p className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
+            <Lock className="h-3.5 w-3.5 text-[#C7AB74]" />
+            BLIND CASE ARCHIVE // CLASSIFICATION SEALED
           </p>
           <h1 className="mt-2 font-editorial text-3xl text-[#E5DEC9] sm:text-4xl">
-            {locale === 'th' ? 'คลังแฟ้มคดี VEIL' : 'VEIL Case Archive'}
+            {locale === 'th' ? 'คลังแฟ้มคดีลับ VEIL' : 'VEIL Classified Case Archive'}
           </h1>
-          <p className="mt-2 text-sm text-[#CFC5AB]/80">
+          <p className="mt-2 max-w-2xl text-sm text-[#CFC5AB]/85">
             {locale === 'th'
-              ? 'ทุกแฟ้มคดีรองรับผู้เล่น 2–8 คน พร้อมความทรงจำที่แตกต่าง ระบบเชื่อมโยงหลักฐาน และฉากจบหลายเส้นทาง'
-              : 'Every case dynamically scales for 2–8 players with bespoke memories, Evidence Board links, and branching endings.'}
+              ? 'ทุกแฟ้มคดีปกปิดประเภทและสาเหตุที่แท้จริงไว้ทั้งหมด — ไม่มีใครรู้ล่วงหน้าว่าจะเผชิญหน้ากับอะไร จนกว่าการสืบสวนจะจบลงและเปิดผนึก THE TRUTH FILE'
+              : 'Every case file seals its true classification and underlying cause. Nobody knows what truly awaits until THE TRUTH FILE unseals at game end.'}
           </p>
         </div>
 
         <label className="veil-btn-secondary cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-archive text-xs tracking-wider uppercase">
           <Upload className="h-3.5 w-3.5 text-[#C7AB74]" />
-          <span>{locale === 'th' ? 'นำเข้า Scenario JSON' : 'Import Scenario JSON'}</span>
+          <span>{locale === 'th' ? 'นำเข้าแฟ้ม JSON (Local)' : 'Import JSON (Local)'}</span>
           <input
             type="file"
             accept="application/json,.json"
@@ -103,6 +135,54 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
             className="hidden"
           />
         </label>
+      </div>
+
+      {/* Blind Random Case Highlight Banner */}
+      <div className="dossier-sheet mb-8 flex flex-col justify-between gap-5 border-[#8C2733]/70 bg-[#171114] p-6 md:flex-row md:items-center">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="border border-[#942A36] bg-[#6E1F28] px-2.5 py-0.5 font-archive text-[10px] tracking-[0.22em] text-[#E5DEC9] uppercase">
+              BLIND RANDOM SELECTION
+            </span>
+            <span className="font-archive text-[11px] text-[#A98C57]">
+              ZERO FOREKNOWLEDGE
+            </span>
+          </div>
+          <h2 className="mt-2 font-editorial text-2xl text-[#E5DEC9]">
+            {locale === 'th'
+              ? 'สุ่มแฟ้มปริศนาโดยไม่เปิดเผยชื่อแฟ้มและแนวเรื่อง'
+              : 'Draw a Random Classified File'}
+          </h2>
+          <p className="mt-1 text-sm text-[#CFC5AB]/85">
+            {locale === 'th'
+              ? 'ระบบสุ่มแฟ้มที่รองรับจำนวนผู้เล่นในห้องโดยอัตโนมัติ — แม้แต่ Host ก็ไม่ทราบว่าจะได้เปิดแฟ้มใดจนกว่าจะเริ่มสืบสวน'
+              : 'Automatically draws a case matching your player count — not even the Host knows which file opens until play begins.'}
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playDocumentTurn();
+              onLaunchScenario('RANDOM', 'LOCAL');
+            }}
+            className="veil-btn-secondary cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 font-archive text-xs tracking-wider uppercase"
+          >
+            <Shuffle className="h-3.5 w-3.5 text-[#C7AB74]" />
+            <span>{locale === 'th' ? 'สุ่มเล่นเครื่องเดียว' : 'Random Local'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playDocumentTurn();
+              onLaunchScenario('RANDOM', 'ONLINE');
+            }}
+            className="veil-btn-primary cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 font-archive text-xs tracking-wider uppercase"
+          >
+            <Shuffle className="h-3.5 w-3.5" />
+            <span>{locale === 'th' ? 'สุ่มสร้างห้องออนไลน์' : 'Random Online'}</span>
+          </button>
+        </div>
       </div>
 
       {importStatus && (
@@ -131,117 +211,158 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
         </div>
       )}
 
-      {/* Filters */}
-      <div className="mb-8 flex flex-col gap-4 border border-[#A98C57]/20 bg-[#121115] p-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Spoiler-Free Archive Filters ONLY: Difficulty, Duration, Player Count */}
+      <div className="mb-8 flex flex-col gap-4 border border-[#A98C57]/20 bg-[#121115] p-4 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          {categoryChoices.map((cat) => (
+          <span className="font-archive text-[11px] text-[#8A857C] uppercase">
+            {locale === 'th' ? 'ความยาก:' : 'Difficulty:'}
+          </span>
+          {(['ALL', 'STANDARD', 'INTRICATE', 'PSYCHOLOGICAL'] as const).map((diff) => (
             <button
-              key={cat}
+              key={diff}
               type="button"
-              onClick={() => setCategoryFilter(cat)}
+              onClick={() => setDifficultyFilter(diff)}
               className={`cursor-pointer border px-3 py-1.5 font-archive text-xs transition-colors ${
-                categoryFilter === cat
+                difficultyFilter === diff
                   ? 'border-[#C7AB74] bg-[#6E1F28]/65 text-[#E5DEC9]'
                   : 'border-[#A98C57]/25 bg-[#16151A] text-[#CFC5AB] hover:border-[#A98C57]'
               }`}
             >
-              {cat === 'ALL'
+              {diff === 'ALL'
                 ? locale === 'th'
-                  ? 'ทุกแนวเรื่อง'
-                  : 'All Genres'
-                : pickText(UI_TEXT.categories[cat], locale)}
+                  ? 'ทุกระดับ'
+                  : 'All'
+                : pickText(UI_TEXT.difficulties[diff], locale)}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="font-archive text-xs text-[#8A857C]">
-            {locale === 'th' ? 'จำนวนผู้เล่น:' : 'Players:'}
-          </span>
-          <select
-            value={playerFilter}
-            onChange={(e) => setPlayerFilter(Number(e.target.value))}
-            className="border border-[#A98C57]/35 bg-[#0B0B0D] px-3 py-1.5 font-archive text-xs text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
-          >
-            <option value={0}>{locale === 'th' ? 'ทั้งหมด (2–8)' : 'Any (2–8)'}</option>
-            {[2, 3, 4, 5, 6, 7, 8].map((n) => (
-              <option key={n} value={n}>
-                {n} {locale === 'th' ? 'คน' : 'Players'}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="font-archive text-xs text-[#8A857C]">
+              {locale === 'th' ? 'ระยะเวลา:' : 'Duration:'}
+            </span>
+            <select
+              value={durationFilter}
+              onChange={(e) =>
+                setDurationFilter(e.target.value as 'ALL' | 'SHORT' | 'LONG')
+              }
+              className="border border-[#A98C57]/35 bg-[#0B0B0D] px-3 py-1.5 font-archive text-xs text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+            >
+              <option value="ALL">{locale === 'th' ? 'ทุกช่วงเวลา' : 'Any Duration'}</option>
+              <option value="SHORT">{locale === 'th' ? '≤ 30 นาที' : '≤ 30 min'}</option>
+              <option value="LONG">{locale === 'th' ? '35–45 นาที' : '35+ min'}</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="font-archive text-xs text-[#8A857C]">
+              {locale === 'th' ? 'ผู้เล่น:' : 'Players:'}
+            </span>
+            <select
+              value={playerFilter}
+              onChange={(e) => setPlayerFilter(Number(e.target.value))}
+              className="border border-[#A98C57]/35 bg-[#0B0B0D] px-3 py-1.5 font-archive text-xs text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+            >
+              <option value={0}>{locale === 'th' ? 'ทั้งหมด (2–8)' : 'Any (2–8)'}</option>
+              {[2, 3, 4, 5, 6, 7, 8].map((n) => (
+                <option key={n} value={n}>
+                  {n} {locale === 'th' ? 'คน' : 'Players'}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
-      {/* Scenario Grid */}
+      {/* Blind Case Files Grid */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {scenarios.map((sc) => (
-          <article key={sc.id} className="dossier-sheet flex flex-col overflow-hidden">
+        {filteredCases.map((item) => (
+          <article
+            key={item.id}
+            className="dossier-sheet group flex flex-col overflow-hidden transition-all hover:border-[#C7AB74]/60"
+          >
             <div className="relative h-52 overflow-hidden border-b border-[#A98C57]/20">
               <img
-                src={sc.coverArtwork}
-                alt={t(sc.title, locale)}
+                src={item.coverArtwork}
+                alt={t(item.title, locale)}
                 loading="lazy"
-                className="h-full w-full object-cover opacity-85"
+                className="h-full w-full object-cover opacity-85 transition-transform duration-700 group-hover:scale-[1.03]"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#121115] via-[#121115]/25 to-transparent" />
               <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                <span className="border border-[#A98C57]/50 bg-[#0B0B0D]/90 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#C7AB74]">
-                  {sc.code}
+                <span className="border border-[#A98C57]/60 bg-[#0B0B0D]/90 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#C7AB74]">
+                  {item.code}
                 </span>
-                <span className="border border-[#E5DEC9]/20 bg-[#0B0B0D]/85 px-2 py-0.5 font-archive text-[10px] text-[#CFC5AB]">
-                  {pickText(UI_TEXT.categories[sc.category], locale)}
+                <span className="inline-flex items-center gap-1 border border-[#942A36] bg-[#6E1F28]/90 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#E5DEC9]">
+                  <Lock className="h-2.5 w-2.5" />
+                  {item.classification}
                 </span>
               </div>
               <span className="absolute bottom-3 left-3 font-archive text-[10px] tracking-widest text-[#C7AB74] uppercase">
-                {sc.difficulty} · {pickText(UI_TEXT.coopModes[sc.coopMode], locale)}
+                {pickText(UI_TEXT.difficulties[item.difficulty], locale)} ·{' '}
+                {item.unlocked
+                  ? locale === 'th'
+                    ? 'ปลดล็อกแล้ว'
+                    : 'UNLOCKED'
+                  : 'SEALED'}
               </span>
             </div>
 
             <div className="flex flex-1 flex-col p-5">
               <h2 className="font-editorial text-2xl text-[#E5DEC9]">
-                {t(sc.title, locale)}
+                {t(item.title, locale)}
               </h2>
-              <p className="mt-1 text-xs text-[#A98C57] italic">
-                "{t(sc.tagline, locale)}"
+              <p className="mt-1 font-archive text-[11px] text-[#8A857C]">
+                {t(item.subtitle, locale)}
               </p>
               <p className="mt-3 flex-1 text-sm leading-relaxed text-[#CFC5AB]/85">
-                {t(sc.shortDescription, locale)}
+                {t(item.atmosphericTeaser, locale)}
               </p>
 
-              <div className="mt-4 flex items-center gap-4 border-t border-[#A98C57]/15 pt-3 font-archive text-xs text-[#8A857C]">
-                <span className="inline-flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5" />
-                  {sc.minPlayers}–{sc.maxPlayers}
+              <div className="mt-4 flex items-center justify-between border-t border-[#A98C57]/15 pt-3 font-archive text-xs text-[#8A857C]">
+                <span className="inline-flex items-center gap-3">
+                  <span className="inline-flex items-center gap-1">
+                    <Users className="h-3.5 w-3.5" />
+                    {item.minPlayers}–{item.maxPlayers}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" />
+                    ~{item.estimatedMinutes}m
+                  </span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" />
-                  {sc.estimatedMinutes}m
-                </span>
-                <span>
-                  {sc.totalRounds} {locale === 'th' ? 'รอบ' : 'Rounds'} · {sc.cards.length}{' '}
-                  {locale === 'th' ? 'การ์ด' : 'Cards'}
+                <span className="text-[#A98C57]">
+                  {locale === 'th' ? 'ข้อมูลเบื้องหลัง: ลับ' : 'TRUTH: SEALED'}
                 </span>
               </div>
 
               <div className="mt-4 grid grid-cols-3 gap-2">
                 <button
                   type="button"
-                  onClick={() => setSelected(sc)}
+                  onClick={() => {
+                    soundEngine.playDocumentTurn();
+                    setSelected(item);
+                  }}
                   className="veil-btn-secondary cursor-pointer py-2 font-archive text-[11px] uppercase"
                 >
-                  {locale === 'th' ? 'รายละเอียด' : 'Dossier'}
+                  {locale === 'th' ? 'เปิดแฟ้ม' : 'Inspect'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => onLaunchScenario(sc.id, 'LOCAL')}
+                  onClick={() => {
+                    soundEngine.playCardOpen();
+                    onLaunchScenario(item.id, 'LOCAL');
+                  }}
                   className="veil-btn-secondary cursor-pointer py-2 font-archive text-[11px] uppercase"
                 >
                   {locale === 'th' ? 'เครื่องเดียว' : 'Local'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => onLaunchScenario(sc.id, 'ONLINE')}
+                  onClick={() => {
+                    soundEngine.playCardOpen();
+                    onLaunchScenario(item.id, 'ONLINE');
+                  }}
                   className="veil-btn-primary cursor-pointer py-2 font-archive text-[11px] uppercase"
                 >
                   {locale === 'th' ? 'ออนไลน์' : 'Online'}
@@ -252,7 +373,7 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
         ))}
       </div>
 
-      {/* Case Detail Modal */}
+      {/* Spoiler-Free Classified Dossier Preview Modal */}
       {selected && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
@@ -276,9 +397,14 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
                 <X className="h-4 w-4" />
               </button>
               <div className="absolute bottom-4 left-6 right-6">
-                <span className="font-archive text-xs tracking-[0.22em] text-[#C7AB74]">
-                  {selected.code} · {pickText(UI_TEXT.categories[selected.category], locale)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="font-archive text-xs tracking-[0.22em] text-[#C7AB74]">
+                    {selected.code}
+                  </span>
+                  <span className="border border-[#942A36] bg-[#6E1F28] px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#E5DEC9]">
+                    CLASSIFIED
+                  </span>
+                </div>
                 <h2 className="mt-1 font-editorial text-3xl text-[#E5DEC9]">
                   {t(selected.title, locale)}
                 </h2>
@@ -288,20 +414,23 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
             <div className="space-y-5 p-6">
               <div>
                 <h3 className="font-archive text-xs tracking-[0.2em] text-[#A98C57] uppercase">
-                  {locale === 'th' ? 'ภูมิหลังของแฟ้มคดี (ปลอดสปอยล์)' : 'CASE BRIEFING (SPOILER-FREE)'}
+                  {locale === 'th'
+                    ? 'บันทึกเบื้องต้นก่อนเข้าพื้นที่ (ไม่มีการสปอยล์)'
+                    : 'PRE-ENTRY ARCHIVE BRIEFING (SPOILER-FREE)'}
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-[#CFC5AB]">
-                  {t(selected.fullBackground, locale)}
+                  {t(selected.publicBriefing, locale)}
                 </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3 border-y border-[#A98C57]/20 py-4 text-xs sm:grid-cols-4">
                 <div>
                   <span className="block font-archive text-[#8A857C]">
-                    {locale === 'th' ? 'รูปแบบ' : 'MODE'}
+                    {locale === 'th' ? 'ข้อมูลเบื้องหลัง' : 'CLASSIFICATION'}
                   </span>
-                  <span className="mt-1 block text-[#E5DEC9]">
-                    {pickText(UI_TEXT.coopModes[selected.coopMode], locale)}
+                  <span className="mt-1 inline-flex items-center gap-1 font-archive text-[#E39AA2]">
+                    <Lock className="h-3 w-3" />
+                    CLASSIFIED
                   </span>
                 </div>
                 <div>
@@ -314,37 +443,30 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
                 </div>
                 <div>
                   <span className="block font-archive text-[#8A857C]">
-                    {locale === 'th' ? 'ความยาว' : 'ROUNDS'}
+                    {locale === 'th' ? 'ระยะเวลา' : 'DURATION'}
                   </span>
                   <span className="mt-1 block text-[#E5DEC9]">
-                    {selected.totalRounds} ({selected.estimatedMinutes}m)
+                    ~{selected.estimatedMinutes}m ({selected.totalRounds}{' '}
+                    {locale === 'th' ? 'รอบ' : 'Rounds'})
                   </span>
                 </div>
                 <div>
                   <span className="block font-archive text-[#8A857C]">
-                    {locale === 'th' ? 'การ์ด / ฉากจบ' : 'CARDS / ENDINGS'}
+                    {locale === 'th' ? 'ระดับความยาก' : 'DIFFICULTY'}
                   </span>
                   <span className="mt-1 block text-[#E5DEC9]">
-                    {selected.cards.length} / {selected.endings.length}
+                    {pickText(UI_TEXT.difficulties[selected.difficulty], locale)}
                   </span>
                 </div>
               </div>
 
-              <div>
-                <h3 className="font-archive text-xs tracking-[0.2em] text-[#A98C57] uppercase">
-                  {locale === 'th' ? 'ตัวละครในคดี (8 บทบาท ปรับตามจำนวนคนอัตโนมัติ)' : 'CAST OF 8 CHARACTERS (AUTO-SCALED 2–8)'}
-                </h3>
-                <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {selected.characters.map((ch) => (
-                    <div
-                      key={ch.id}
-                      className="border border-[#A98C57]/15 bg-[#0E0D11] px-3 py-2 text-xs"
-                    >
-                      <span className="font-medium text-[#E5DEC9]">{t(ch.name, locale)}</span>
-                      <span className="block text-[#8A857C]">{t(ch.archetype, locale)}</span>
-                    </div>
-                  ))}
-                </div>
+              <div className="flex items-start gap-2.5 border border-[#A98C57]/25 bg-[#111014] p-3.5 text-xs text-[#CFC5AB]">
+                <Shield className="mt-0.5 h-4 w-4 shrink-0 text-[#C7AB74]" />
+                <span>
+                  {locale === 'th'
+                    ? 'ประเภทที่แท้จริงของเหตุการณ์ บทบาทลับ และลำดับเวลาจริงถูกปิดผนึกไว้บนเซิร์ฟเวอร์และจะเปิดเผยเฉพาะใน THE TRUTH FILE หลังจบเกมเท่านั้น'
+                    : 'True case classification, hidden roles, and the canonical timeline remain sealed until THE TRUTH FILE unlocks after game end.'}
+                </span>
               </div>
 
               {selected.contentWarnings.length > 0 && (
@@ -363,14 +485,14 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
                   onClick={() => onLaunchScenario(selected.id, 'LOCAL')}
                   className="veil-btn-secondary cursor-pointer px-5 py-2.5 font-archive text-xs tracking-wider uppercase"
                 >
-                  {locale === 'th' ? 'เล่นบนเครื่องเดียว (Local)' : 'Play Local Pass & Play'}
+                  {locale === 'th' ? 'เปิดแฟ้มเล่นเครื่องเดียว' : 'Play Local Pass & Play'}
                 </button>
                 <button
                   type="button"
                   onClick={() => onLaunchScenario(selected.id, 'ONLINE')}
                   className="veil-btn-primary cursor-pointer px-5 py-2.5 font-archive text-xs tracking-wider uppercase"
                 >
-                  {locale === 'th' ? 'สร้างห้องออนไลน์ (Online)' : 'Host Online Room'}
+                  {locale === 'th' ? 'สร้างห้องออนไลน์ด้วยแฟ้มนี้' : 'Host Online With This File'}
                 </button>
               </div>
             </div>

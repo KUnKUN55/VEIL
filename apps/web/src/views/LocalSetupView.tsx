@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
 import {
-  getAllScenarios,
+  PUBLIC_CASE_CATALOG,
   t,
   type Locale,
-} from '@veil/game-core';
-import { Shield, Lock, Play, RotateCcw, Users } from 'lucide-react';
+} from '@veil/game-core/public';
+import {
+  Shield,
+  Lock,
+  Play,
+  RotateCcw,
+  Users,
+  Shuffle,
+  FolderOpen,
+} from 'lucide-react';
 import { localGameController } from '../controllers/LocalGameController';
 import { UI_TEXT, pickText } from '../i18n/translations';
+import { soundEngine } from '../audio/SoundEngine';
 
 interface LocalSetupViewProps {
   locale: Locale;
-  initialScenarioId: string;
+  initialScenarioId: string | 'RANDOM';
   hasLocalSave: boolean;
   onStartLocalGame: () => void;
   onResumeLocalGame: () => void;
@@ -23,8 +32,12 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
   onStartLocalGame,
   onResumeLocalGame,
 }) => {
-  const scenarios = getAllScenarios();
-  const [scenarioId, setScenarioId] = useState(initialScenarioId);
+  const [selectionMode, setSelectionMode] = useState<'MANUAL' | 'RANDOM'>(
+    initialScenarioId === 'RANDOM' ? 'RANDOM' : 'MANUAL'
+  );
+  const [caseId, setCaseId] = useState(
+    initialScenarioId === 'RANDOM' ? 'case-001' : initialScenarioId
+  );
   const [playerCount, setPlayerCount] = useState(4);
   const [playerNames, setPlayerNames] = useState<string[]>([
     locale === 'th' ? 'ผู้เล่น 1' : 'Player 1',
@@ -41,31 +54,39 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
   const [darkPrivacyScreen, setDarkPrivacyScreen] = useState(true);
   const [privacyCountdown, setPrivacyCountdown] = useState(2);
   const [paceMultiplier, setPaceMultiplier] = useState(1);
+  const [starting, setStarting] = useState(false);
 
-  const selectedScenario =
-    scenarios.find((s) => s.id === scenarioId) ?? scenarios[0]!;
+  const selectedCase =
+    PUBLIC_CASE_CATALOG.find((c) => c.id === caseId) ?? PUBLIC_CASE_CATALOG[0]!;
 
-  const handleStart = (e: React.FormEvent) => {
+  const handleStart = async (e: React.FormEvent) => {
     e.preventDefault();
-    const players = Array.from({ length: playerCount }, (_, idx) => ({
-      name:
-        playerNames[idx]?.trim() ||
-        (locale === 'th' ? `ผู้เล่น ${idx + 1}` : `Player ${idx + 1}`),
-      pin: requirePin ? playerPins[idx]?.trim() : undefined,
-    }));
+    setStarting(true);
+    try {
+      soundEngine.playCardOpen();
+      const players = Array.from({ length: playerCount }, (_, idx) => ({
+        name:
+          playerNames[idx]?.trim() ||
+          (locale === 'th' ? `ผู้เล่น ${idx + 1}` : `Player ${idx + 1}`),
+        pin: requirePin ? playerPins[idx]?.trim() : undefined,
+      }));
 
-    localGameController.startNewLocalGame({
-      scenarioId: selectedScenario.id,
-      players,
-      settings: {
-        locale,
-        discussionTimeMultiplier: paceMultiplier,
-        privacyCountdownSeconds: privacyCountdown,
-        requireLocalPin: requirePin,
-        darkPrivacyScreen,
-      },
-    });
-    onStartLocalGame();
+      await localGameController.startNewLocalGame({
+        selectionMode,
+        scenarioId: selectionMode === 'RANDOM' ? null : selectedCase.id,
+        players,
+        settings: {
+          locale,
+          discussionTimeMultiplier: paceMultiplier,
+          privacyCountdownSeconds: privacyCountdown,
+          requireLocalPin: requirePin,
+          darkPrivacyScreen,
+        },
+      });
+      onStartLocalGame();
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -73,15 +94,15 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
       <div className="mb-8 flex flex-col justify-between gap-4 border-b border-[#A98C57]/25 pb-6 md:flex-row md:items-end">
         <div>
           <p className="font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
-            MODE B · LOCAL PASS & PLAY (100% OFFLINE)
+            MODE B · LOCAL PASS & PLAY (100% OFFLINE · BLIND ARCHIVE)
           </p>
           <h1 className="mt-2 font-editorial text-3xl text-[#E5DEC9] sm:text-4xl">
             {locale === 'th' ? 'ตั้งค่าเกมบนอุปกรณ์เดียว' : 'Local Pass & Play Setup'}
           </h1>
           <p className="mt-2 text-sm text-[#CFC5AB]/80">
             {locale === 'th'
-              ? 'ทำงานอิสระโดยไม่เชื่อมต่อเซิร์ฟเวอร์ ข้อมูลส่วนตัวแต่ละคนถูกคั่นด้วยม่านความเป็นส่วนตัวทุกครั้งที่ส่งเครื่อง'
-              : 'Runs completely offline without calling any backend. Every private dossier is gated behind the Privacy Curtain.'}
+              ? 'ทำงานอิสระแบบออฟไลน์ เลือกแฟ้มลับเองหรือสุ่มแฟ้มปริศนาได้ โดยไม่เปิดเผยแนวเรื่องหรือความจริงก่อนเริ่มเกม'
+              : 'Runs 100% offline. Choose a Blind Case File or Random Draw — zero spoilers or hidden truth exposed before play.'}
           </p>
         </div>
 
@@ -98,47 +119,106 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
       </div>
 
       <form onSubmit={handleStart} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Scenario & Privacy Controls */}
+        {/* Left: Blind Case Selection & Privacy Controls */}
         <div className="space-y-6 lg:col-span-6">
           <div className="dossier-sheet p-6">
             <h2 className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
-              01 // {locale === 'th' ? 'เลือกแฟ้มคดี' : 'SELECT SCENARIO'}
+              01 // {locale === 'th' ? 'เลือกแฟ้มคดีลับ' : 'BLIND CASE SELECTION'}
             </h2>
-            <select
-              value={scenarioId}
-              onChange={(e) => setScenarioId(e.target.value)}
-              className="mt-3 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
-            >
-              {scenarios.map((sc) => (
-                <option key={sc.id} value={sc.id}>
-                  {sc.code} — {t(sc.title, locale)} ({pickText(UI_TEXT.categories[sc.category], locale)})
-                </option>
-              ))}
-            </select>
 
-            <div className="mt-4 overflow-hidden border border-[#A98C57]/20 bg-[#0E0D11]">
-              <img
-                src={selectedScenario.coverArtwork}
-                alt={t(selectedScenario.title, locale)}
-                className="h-40 w-full object-cover opacity-80"
-              />
-              <div className="p-4">
-                <p className="font-editorial text-xl text-[#E5DEC9]">
-                  {t(selectedScenario.title, locale)}
-                </p>
-                <p className="mt-1 text-xs text-[#A98C57]">
-                  {pickText(UI_TEXT.coopModes[selectedScenario.coopMode], locale)} ·{' '}
-                  {selectedScenario.totalRounds} {locale === 'th' ? 'รอบ' : 'Rounds'} ·{' '}
-                  {selectedScenario.estimatedMinutes}m
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playDocumentTurn();
+                  setSelectionMode('RANDOM');
+                }}
+                className={`cursor-pointer inline-flex items-center justify-center gap-2 border py-2.5 font-archive text-xs uppercase ${
+                  selectionMode === 'RANDOM'
+                    ? 'border-[#C7AB74] bg-[#6E1F28]/65 text-[#E5DEC9]'
+                    : 'border-[#A98C57]/25 bg-[#0F0E12] text-[#8A857C]'
+                }`}
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                <span>{locale === 'th' ? 'สุ่มแฟ้มปริศนา' : 'Blind Random'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playDocumentTurn();
+                  setSelectionMode('MANUAL');
+                }}
+                className={`cursor-pointer inline-flex items-center justify-center gap-2 border py-2.5 font-archive text-xs uppercase ${
+                  selectionMode === 'MANUAL'
+                    ? 'border-[#C7AB74] bg-[#6E1F28]/65 text-[#E5DEC9]'
+                    : 'border-[#A98C57]/25 bg-[#0F0E12] text-[#8A857C]'
+                }`}
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                <span>{locale === 'th' ? 'เลือกแฟ้มเอง' : 'Manual Pick'}</span>
+              </button>
+            </div>
+
+            {selectionMode === 'RANDOM' ? (
+              <div className="mt-4 border border-[#8C2733]/60 bg-[#150F12] p-5 text-center">
+                <Shuffle className="mx-auto h-8 w-8 text-[#C7AB74]" />
+                <p className="mt-2 font-archive text-[11px] tracking-[0.22em] text-[#C7AB74] uppercase">
+                  CASE-??? · CLASSIFIED RANDOM DRAW
                 </p>
                 <p className="mt-2 text-xs leading-relaxed text-[#CFC5AB]/85">
-                  {t(selectedScenario.shortDescription, locale)}
+                  {locale === 'th'
+                    ? `ระบบจะสุ่มแฟ้มที่รองรับ ${playerCount} ผู้เล่นเมื่อกดเริ่มเกม โดยไม่มีใครทราบแนวเรื่องหรือสาเหตุล่วงหน้า`
+                    : `Automatically draws an eligible case for ${playerCount} players upon start without disclosing classification or truth.`}
                 </p>
               </div>
-            </div>
+            ) : (
+              <>
+                <select
+                  value={caseId}
+                  onChange={(e) => {
+                    soundEngine.playDocumentTurn();
+                    setCaseId(e.target.value);
+                  }}
+                  className="mt-3 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+                >
+                  {PUBLIC_CASE_CATALOG.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.code} — {t(item.title, locale)} (CLASSIFIED · ~{item.estimatedMinutes}m)
+                    </option>
+                  ))}
+                </select>
+
+                <div className="mt-4 overflow-hidden border border-[#A98C57]/20 bg-[#0E0D11]">
+                  <img
+                    src={selectedCase.coverArtwork}
+                    alt={t(selectedCase.title, locale)}
+                    className="h-40 w-full object-cover opacity-80"
+                  />
+                  <div className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-editorial text-xl text-[#E5DEC9]">
+                        {t(selectedCase.title, locale)}
+                      </p>
+                      <span className="border border-[#942A36] bg-[#6E1F28]/80 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#E5DEC9]">
+                        CLASSIFIED
+                      </span>
+                    </div>
+                    <p className="mt-1 font-archive text-[11px] text-[#A98C57]">
+                      {selectedCase.code} ·{' '}
+                      {pickText(UI_TEXT.difficulties[selectedCase.difficulty], locale)} ·{' '}
+                      {selectedCase.totalRounds} {locale === 'th' ? 'รอบ' : 'Rounds'} · ~
+                      {selectedCase.estimatedMinutes}m
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-[#CFC5AB]/85">
+                      {t(selectedCase.atmosphericTeaser, locale)}
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          <div className="dossier-sheet p-6 space-y-4">
+          <div className="dossier-sheet space-y-4 p-6">
             <h2 className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
               <Shield className="h-4 w-4" />
               02 // {locale === 'th' ? 'ตั้งค่าโหมดความเป็นส่วนตัว' : 'PRIVACY & PASS SETTINGS'}
@@ -285,10 +365,19 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
 
           <button
             type="submit"
-            className="veil-btn-primary mt-8 w-full cursor-pointer inline-flex items-center justify-center gap-2.5 py-3.5 font-archive text-xs tracking-[0.22em] uppercase"
+            disabled={starting}
+            className="veil-btn-primary mt-8 w-full cursor-pointer inline-flex items-center justify-center gap-2.5 py-3.5 font-archive text-xs tracking-[0.22em] uppercase disabled:opacity-50"
           >
             <Play className="h-4 w-4" />
-            <span>{locale === 'th' ? 'เริ่มเกมบนอุปกรณ์นี้' : 'BEGIN PASS & PLAY CASE'}</span>
+            <span>
+              {starting
+                ? locale === 'th'
+                  ? 'กำลังเปิดผนึกแฟ้ม...'
+                  : 'UNSEALING CASE...'
+                : locale === 'th'
+                  ? 'เริ่มเกมบนอุปกรณ์นี้'
+                  : 'BEGIN PASS & PLAY CASE'}
+            </span>
           </button>
         </div>
       </form>

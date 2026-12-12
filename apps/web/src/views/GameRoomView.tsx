@@ -1,11 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import {
-  getScenarioById,
   t,
   type ActionType,
   type Locale,
   type PlayerProjectedView,
-} from '@veil/game-core';
+} from '@veil/game-core/public';
 import {
   Clock,
   Eye,
@@ -29,9 +28,12 @@ import {
 } from 'lucide-react';
 import { ArchivalCard } from '../components/ArchivalCard';
 import { PrivacyCurtainModal } from '../components/PrivacyCurtainModal';
-import { TruthFileView } from './TruthFileView';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import { soundEngine, type AudioSettings } from '../audio/SoundEngine';
+
+const TruthFileView = lazy(() =>
+  import('./TruthFileView').then((m) => ({ default: m.TruthFileView }))
+);
 
 export interface GameRoomActions {
   advancePhase: () => void;
@@ -163,7 +165,7 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
   localPlayerSwitcher,
   onlineStatus,
 }) => {
-  const scenario = getScenarioById(view.scenarioId)!;
+  const caseInfo = view.caseInfo;
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('TABLE');
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -197,9 +199,9 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
 
   // Sync scenario ambient audio when audio is enabled
   useEffect(() => {
-    soundEngine.startAmbient(scenario.ambientTrack);
+    soundEngine.startAmbient(caseInfo.ambientTrack);
     return () => soundEngine.stopAmbient(false);
-  }, [scenario.ambientTrack]);
+  }, [caseInfo.ambientTrack]);
 
   // Countdown tick
   useEffect(() => {
@@ -229,35 +231,33 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
     }
   }, [view.phase, view.currentRound, mode]);
 
-  const roundScript = scenario.rounds.find(
-    (r) => r.roundNumber === view.currentRound
-  );
-
-  const allowedActions: ActionType[] = useMemo(() => {
-    if (view.self.status === 'OBSERVING') {
-      return ['OBSERVE', 'REVEAL', 'CONNECT_EVIDENCE', 'SEND_ANONYMOUS_NOTE'];
-    }
-    return roundScript?.allowedActions ?? ['INVESTIGATE', 'OBSERVE'];
-  }, [view.self.status, roundScript]);
+  const allowedActions: ActionType[] = view.allowedActions;
 
   useEffect(() => {
-    if (!allowedActions.includes(selectedAction)) {
-      setSelectedAction(allowedActions[0] ?? 'OBSERVE');
+    if (allowedActions.length > 0 && !allowedActions.includes(selectedAction)) {
+      setSelectedAction(allowedActions[0]!);
     }
   }, [allowedActions, selectedAction]);
 
-  // If ENDED -> render THE TRUTH FILE!
+  // If ENDED -> lazy-load & render THE TRUTH FILE!
   if (view.phase === 'ENDED' && view.truthFile) {
     return (
-      <TruthFileView
-        locale={locale}
-        scenario={scenario}
-        truthFile={view.truthFile}
-        mode={mode}
-        isHost={view.self.isHost}
-        onPlayAgain={actions.playAgain}
-        onExitToLibrary={actions.exitGame}
-      />
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen items-center justify-center bg-[#0B0B0D] font-archive text-xs tracking-[0.25em] text-[#C7AB74] uppercase">
+            UNSEALING THE TRUTH FILE...
+          </div>
+        }
+      >
+        <TruthFileView
+          locale={locale}
+          truthFile={view.truthFile}
+          mode={mode}
+          isHost={view.self.isHost}
+          onPlayAgain={actions.playAgain}
+          onExitToLibrary={actions.exitGame}
+        />
+      </Suspense>
     );
   }
 
@@ -427,11 +427,11 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="border border-[#A98C57]/45 bg-[#141417] px-2.5 py-1 font-archive text-[11px] tracking-widest text-[#C7AB74]">
-                {scenario.code}
+                {caseInfo.code}
               </span>
               <div>
                 <h1 className="font-editorial text-lg leading-tight text-[#E5DEC9] sm:text-xl">
-                  {t(scenario.title, locale)}
+                  {t(caseInfo.title, locale)}
                 </h1>
                 <p className="font-archive text-[11px] text-[#8A857C]">
                   {locale === 'th' ? `รอบที่ ${view.currentRound}/${view.totalRounds}` : `ROUND ${view.currentRound}/${view.totalRounds}`} ·{' '}
@@ -695,16 +695,14 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
             {/* TAB 1: TABLE & INCIDENT */}
             {activeTab === 'TABLE' && (
               <>
-                {roundScript && (
-                  <div className="dossier-sheet border-l-2 border-l-[#C7AB74] p-6">
-                    <span className="font-archive text-[11px] tracking-[0.22em] text-[#C7AB74] uppercase">
-                      {t(roundScript.title, locale)}
-                    </span>
-                    <p className="mt-2 font-editorial text-xl leading-relaxed text-[#E5DEC9]">
-                      {t(roundScript.narrativeIntro, locale)}
-                    </p>
-                  </div>
-                )}
+                <div className="dossier-sheet border-l-2 border-l-[#C7AB74] p-6">
+                  <span className="font-archive text-[11px] tracking-[0.22em] text-[#C7AB74] uppercase">
+                    {t(view.currentRoundTitle, locale)}
+                  </span>
+                  <p className="mt-2 font-editorial text-xl leading-relaxed text-[#E5DEC9]">
+                    {t(view.currentRoundIntro, locale)}
+                  </p>
+                </div>
 
                 {/* Latest Round Consequences */}
                 {view.consequenceHistory.length > 0 && (

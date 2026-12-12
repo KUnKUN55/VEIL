@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SpoilerAuditor } from '@veil/game-core';
 import { spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 
@@ -136,20 +137,31 @@ describe('Cloudflare Durable Objects Real-Time Room Integration', () => {
     }
   });
 
-  it('enforces room auth, host controls, strict secret isolation, reconnection, and host transfer', async () => {
-    // 1. Create room
+  it('enforces room auth, Blind Random selection, zero-spoiler APIs, host controls, secret isolation, reconnection, and host transfer', async () => {
+    // 0. Audit GET /cases spoiler-free catalog endpoint
+    const casesRes = await fetch(`${BASE_HTTP}/cases`);
+    expect(casesRes.status).toBe(200);
+    const casesBody = (await casesRes.json()) as any;
+    expect(casesBody.cases).toHaveLength(5);
+    expect(SpoilerAuditor.auditPreGamePayload(casesBody).findings).toHaveLength(0);
+
+    // 1. Create room in BLIND RANDOM mode (nobody — not even Host — knows the case in lobby!)
     const createRes = await fetch(`${BASE_HTTP}/rooms`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         hostName: 'HostAlice',
-        scenarioId: 'the-empty-room',
+        selectionMode: 'RANDOM',
         locale: 'th',
       }),
     });
     expect(createRes.status).toBe(200);
     const created = (await createRes.json()) as any;
     expect(created.roomCode).toHaveLength(6);
+    expect(created.lobby.selectionMode).toBe('RANDOM');
+    expect(created.lobby.scenarioId).toBeNull();
+    expect(created.lobby.selectedCase).toBeNull();
+    expect(SpoilerAuditor.auditPreGamePayload(created).findings).toHaveLength(0);
 
     // 2. Join guest Bob and guest Chai
     const joinBob = (await (
@@ -224,7 +236,9 @@ describe('Cloudflare Durable Objects Real-Time Room Integration', () => {
         m.game?.messages.some((x: any) => x.content === 'CONFIDENTIAL_SIGNAL_991')
     );
 
-    // Verify strict secret isolation on Chai's wire payload
+    // Verify strict secret & spoiler isolation on BOTH Host and Guest wire payloads
+    expect(SpoilerAuditor.auditPreGamePayload(alice.lastState).findings).toHaveLength(0);
+    expect(SpoilerAuditor.auditPreGamePayload(chai.lastState).findings).toHaveLength(0);
     const chaiRaw = JSON.stringify(chai.lastState);
     expect(chaiRaw).not.toContain('CONFIDENTIAL_SIGNAL_991');
     expect(chai.lastState.game.truthFile).toBeNull();

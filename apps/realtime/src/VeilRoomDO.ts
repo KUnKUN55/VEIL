@@ -3,10 +3,13 @@ import {
   DEFAULT_GAME_SETTINGS,
   SharedGameRules,
   getScenarioById,
+  pickRandomEligibleScenario,
+  toPublicCaseSummary,
   type GameSettings,
   type GameState,
 } from '@veil/game-core';
 import type {
+  CaseSelectionMode,
   ClientCommand,
   LobbyPlayer,
   RoomLobbySnapshot,
@@ -15,7 +18,9 @@ import type {
 
 interface PersistedRoomRecord {
   roomCode: string;
-  scenarioId: string;
+  selectionMode: CaseSelectionMode;
+  scenarioId: string | null;
+  playedCaseIds: string[];
   players: LobbyPlayer[];
   tokens: Record<string, string>; // playerId -> secret session token
   settings: GameSettings;
@@ -101,20 +106,31 @@ export class VeilRoomDO extends DurableObject<Env> {
       "INSERT OR REPLACE INTO room_kv (k, v) VALUES ('state', ?)",
       JSON.stringify(this.room)
     );
-    // Schedule automatic TTL purge — zero permanent database!
     void this.ctx.storage.setAlarm(this.room.expiresAt);
   }
 
   private toLobbySnapshot(): RoomLobbySnapshot {
     const r = this.room!;
+    const activePhase = !r.gameState
+      ? 'LOBBY'
+      : r.gameState.phase === 'ENDED'
+        ? 'ENDED'
+        : 'IN_GAME';
+
+    // In LOBBY with RANDOM mode, keep scenarioId & selectedCase strictly null!
+    const exposeScenarioId =
+      activePhase === 'LOBBY' && r.selectionMode === 'RANDOM'
+        ? null
+        : r.scenarioId;
+
+    const sc = exposeScenarioId ? getScenarioById(exposeScenarioId) : undefined;
+
     return {
       roomCode: r.roomCode,
-      scenarioId: r.scenarioId,
-      phase: !r.gameState
-        ? 'LOBBY'
-        : r.gameState.phase === 'ENDED'
-          ? 'ENDED'
-          : 'IN_GAME',
+      selectionMode: r.selectionMode,
+      scenarioId: exposeScenarioId,
+      selectedCase: sc ? toPublicCaseSummary(sc) : null,
+      phase: activePhase,
       players: r.players.map((p) => ({ ...p })),
       settings: r.settings,
       createdAt: r.createdAt,
@@ -126,19 +142,20 @@ export class VeilRoomDO extends DurableObject<Env> {
     try {
       ws.send(JSON.stringify(payload));
     } catch {
-      // Closed socket will be cleaned up on close/error
+      // Closed socket cleaned up on close/error
     }
   }
 
   /**
    * SECURITY-CRITICAL: Projects room & game state INDIVIDUALLY for each connected player
-   * so private cards, personal secrets, private DMs, simultaneous ballots, and Truth data
-   * NEVER leak over any other player's WebSocket connection.
+   * (Host gets the EXACT SAME visibility restrictions as every other player — zero truth privilege).
    */
   private broadcastProjectedState(): void {
     if (!this.room) return;
     const lobby = this.toLobbySnapshot();
-    const scenario = getScenarioById(this.room.scenarioId);
+    const scenario = this.room.scenarioId
+      ? getScenarioById(this.room.scenarioId)
+      : undefined;
     const sockets = this.ctx.getWebSockets();
 
     for (const ws of sockets) {
@@ -239,7 +256,8 @@ export class VeilRoomDO extends DurableObject<Env> {
       const body = (await request.json()) as {
         roomCode: string;
         hostName: string;
-        scenarioId?: string;
+        selectionMode?: CaseSelectionMode;
+        scenarioId?: string | null;
         locale?: 'th' | 'en';
       };
 
@@ -253,13 +271,21 @@ export class VeilRoomDO extends DurableObject<Env> {
       const hostId = crypto.randomUUID();
       const token = crypto.randomUUID();
       const now = Date.now();
-      const scenarioId = getScenarioById(body.scenarioId ?? 'the-last-night')
-        ? (body.scenarioId ?? 'the-last-night')
-        : 'the-last-night';
+      const isRandom =
+        body.selectionMode === 'RANDOM' || body.scenarioId === 'RANDOM';
+      const selectionMode: CaseSelectionMode = isRandom ? 'RANDOM' : 'MANUAL';
+      const resolvedManual =
+        !isRandom && body.scenarioId && getScenarioById(body.scenarioId)
+          ? body.scenarioId
+          : isRandom
+            ? null
+            : 'case-001';
 
       this.room = {
         roomCode: body.roomCode,
-        scenarioId,
+        selectionMode,
+        scenarioId: resolvedManual,
+        playedCaseIds: [],
         players: [
           {
             id: hostId,
@@ -282,7 +308,7 @@ export class VeilRoomDO extends DurableObject<Env> {
       };
 
       this.persist();
-      logJson('room_created', { roomCode: body.roomCode, scenarioId });
+      logJson('room_created', { roomCode: body.roomCode, selectionMode });
 
       return Response.json({
         roomCode: body.roomCode,
@@ -307,7 +333,6 @@ export class VeilRoomDO extends DurableObject<Env> {
         reconnectToken?: string;
       };
 
-      // Reconnection path for existing player (works mid-game too!)
       if (body.reconnectPlayerId && body.reconnectToken) {
         const expected = this.room.tokens[body.reconnectPlayerId];
         if (expected && timingSafeEqual(expected, body.reconnectToken)) {
@@ -345,7 +370,9 @@ export class VeilRoomDO extends DurableObject<Env> {
 
       const playerId = crypto.randomUUID();
       const token = crypto.randomUUID();
-      const safeName = (body.playerName || `Player ${this.room.players.length + 1}`)
+      const safeName = (
+        body.playerName || `Player ${this.room.players.length + 1}`
+      )
         .trim()
         .slice(0, 28);
 
@@ -370,7 +397,7 @@ export class VeilRoomDO extends DurableObject<Env> {
       });
     }
 
-    // 3. Room summary info (public non-sensitive metadata)
+    // 3. Room summary info (strictly spoiler-free)
     if (request.method === 'GET' && url.pathname === '/internal/info') {
       if (!this.room) {
         return Response.json(
@@ -403,7 +430,6 @@ export class VeilRoomDO extends DurableObject<Env> {
         return new Response('Player not in room', { status: 403 });
       }
 
-      // Close duplicate active sockets for the same playerId (e.g. tab refresh)
       for (const existingWs of this.ctx.getWebSockets(playerId)) {
         try {
           existingWs.close(1000, 'Replaced by reconnected session');
@@ -510,13 +536,21 @@ export class VeilRoomDO extends DurableObject<Env> {
         }
 
         case 'SELECT_SCENARIO': {
-          if (!player.isHost) throw new Error('Only host can change scenario');
+          if (!player.isHost) throw new Error('Only host can change case selection');
           if (this.room.gameState && this.room.gameState.phase !== 'ENDED') {
-            throw new Error('Cannot change scenario mid-game');
+            throw new Error('Cannot change case mid-game');
           }
-          const sc = getScenarioById(cmd.scenarioId);
-          if (!sc) throw new Error('Unknown scenario ID');
-          this.room.scenarioId = sc.id;
+          const isRandom =
+            cmd.selectionMode === 'RANDOM' || cmd.scenarioId === 'RANDOM';
+          if (isRandom) {
+            this.room.selectionMode = 'RANDOM';
+            this.room.scenarioId = null;
+          } else {
+            const sc = cmd.scenarioId ? getScenarioById(cmd.scenarioId) : undefined;
+            if (!sc) throw new Error('Unknown case code');
+            this.room.selectionMode = 'MANUAL';
+            this.room.scenarioId = sc.id;
+          }
           this.persist();
           this.broadcastProjectedState();
           return;
@@ -541,15 +575,8 @@ export class VeilRoomDO extends DurableObject<Env> {
 
         case 'START_GAME': {
           if (!player.isHost) throw new Error('Only host can start the game');
-          const scenario = getScenarioById(this.room.scenarioId);
-          if (!scenario) throw new Error('Scenario not found');
-          if (
-            this.room.players.length < scenario.minPlayers ||
-            this.room.players.length > scenario.maxPlayers
-          ) {
-            throw new Error(
-              `Requires ${scenario.minPlayers}-${scenario.maxPlayers} players to start`
-            );
+          if (this.room.players.length < 2 || this.room.players.length > MAX_PLAYERS) {
+            throw new Error(`Requires 2-${MAX_PLAYERS} players to start`);
           }
           const unready = this.room.players.filter(
             (p) => !p.isHost && !p.isReady
@@ -558,9 +585,33 @@ export class VeilRoomDO extends DurableObject<Env> {
             throw new Error('All players must be Ready before starting');
           }
 
-          // Generate cryptographic seed
-          const seedArr = new Uint32Array(1);
+          const seedArr = new Uint32Array(2);
           crypto.getRandomValues(seedArr);
+
+          // Resolve Blind Random Case ONLY at start time, validating player count eligibility!
+          const scenario =
+            this.room.selectionMode === 'RANDOM' || !this.room.scenarioId
+              ? pickRandomEligibleScenario(
+                  this.room.players.length,
+                  seedArr[1]!,
+                  this.room.playedCaseIds
+                )
+              : getScenarioById(this.room.scenarioId);
+
+          if (!scenario) throw new Error('Selected case not found');
+          if (
+            this.room.players.length < scenario.minPlayers ||
+            this.room.players.length > scenario.maxPlayers
+          ) {
+            throw new Error(
+              `Case ${scenario.code} requires ${scenario.minPlayers}-${scenario.maxPlayers} players`
+            );
+          }
+
+          this.room.scenarioId = scenario.id;
+          if (!this.room.playedCaseIds.includes(scenario.id)) {
+            this.room.playedCaseIds.push(scenario.id);
+          }
 
           this.room.gameState = SharedGameRules.startGame({
             sessionId: `${this.room.roomCode}-${Date.now()}`,
@@ -576,7 +627,6 @@ export class VeilRoomDO extends DurableObject<Env> {
             seed: seedArr[0]!,
           });
 
-          // Reflect live connection flags
           this.room.gameState.players = this.room.gameState.players.map((gp) => {
             const lp = this.room!.players.find((p) => p.id === gp.id);
             return { ...gp, isConnected: lp?.isConnected ?? false };
@@ -586,7 +636,8 @@ export class VeilRoomDO extends DurableObject<Env> {
           this.broadcastProjectedState();
           logJson('game_started', {
             roomCode: this.room.roomCode,
-            scenarioId: scenario.id,
+            caseCode: scenario.code,
+            selectionMode: this.room.selectionMode,
             playerCount: this.room.players.length,
           });
           return;
@@ -594,7 +645,9 @@ export class VeilRoomDO extends DurableObject<Env> {
 
         case 'ADVANCE_PHASE': {
           if (!player.isHost) throw new Error('Only host can advance phases');
-          if (!this.room.gameState) throw new Error('Game has not started');
+          if (!this.room.gameState || !this.room.scenarioId) {
+            throw new Error('Game has not started');
+          }
           const scenario = getScenarioById(this.room.scenarioId)!;
           this.room.gameState = SharedGameRules.advancePhase(
             scenario,
@@ -622,7 +675,9 @@ export class VeilRoomDO extends DurableObject<Env> {
         }
 
         case 'PIN_EVIDENCE': {
-          if (!this.room.gameState) throw new Error('Game has not started');
+          if (!this.room.gameState || !this.room.scenarioId) {
+            throw new Error('Game has not started');
+          }
           const scenario = getScenarioById(this.room.scenarioId)!;
           this.room.gameState = SharedGameRules.pinEvidenceToTimeline(
             scenario,
@@ -640,7 +695,9 @@ export class VeilRoomDO extends DurableObject<Env> {
         }
 
         case 'LINK_EVIDENCE': {
-          if (!this.room.gameState) throw new Error('Game has not started');
+          if (!this.room.gameState || !this.room.scenarioId) {
+            throw new Error('Game has not started');
+          }
           const scenario = getScenarioById(this.room.scenarioId)!;
           this.room.gameState = SharedGameRules.linkEvidenceOnBoard(
             scenario,
@@ -658,7 +715,9 @@ export class VeilRoomDO extends DurableObject<Env> {
         }
 
         case 'REVEAL_CARD': {
-          if (!this.room.gameState) throw new Error('Game has not started');
+          if (!this.room.gameState || !this.room.scenarioId) {
+            throw new Error('Game has not started');
+          }
           const scenario = getScenarioById(this.room.scenarioId)!;
           this.room.gameState = SharedGameRules.revealCard(
             scenario,
@@ -672,7 +731,9 @@ export class VeilRoomDO extends DurableObject<Env> {
         }
 
         case 'REVEAL_SECRET': {
-          if (!this.room.gameState) throw new Error('Game has not started');
+          if (!this.room.gameState || !this.room.scenarioId) {
+            throw new Error('Game has not started');
+          }
           const scenario = getScenarioById(this.room.scenarioId)!;
           this.room.gameState = SharedGameRules.revealPersonalSecret(
             scenario,
@@ -685,7 +746,9 @@ export class VeilRoomDO extends DurableObject<Env> {
         }
 
         case 'SUBMIT_ACTION': {
-          if (!this.room.gameState) throw new Error('Game has not started');
+          if (!this.room.gameState || !this.room.scenarioId) {
+            throw new Error('Game has not started');
+          }
           const scenario = getScenarioById(this.room.scenarioId)!;
           this.room.gameState = SharedGameRules.submitAction(
             scenario,
@@ -731,7 +794,6 @@ export class VeilRoomDO extends DurableObject<Env> {
             );
             delete this.room.tokens[playerId];
           } else {
-            // Mid-game: keep seat intact for reconnection, mark disconnected, transfer host if needed
             player.isConnected = false;
             player.disconnectedAt = Date.now() - HOST_OFFLINE_GRACE_MS;
             if (this.room.gameState) {
@@ -759,6 +821,9 @@ export class VeilRoomDO extends DurableObject<Env> {
         case 'RESET_TO_LOBBY': {
           if (!player.isHost) throw new Error('Only host can return to lobby');
           this.room.gameState = null;
+          if (this.room.selectionMode === 'RANDOM') {
+            this.room.scenarioId = null;
+          }
           this.room.players = this.room.players.map((p) => ({
             ...p,
             isReady: p.isHost,
@@ -790,7 +855,6 @@ export class VeilRoomDO extends DurableObject<Env> {
     const attachment = ws.deserializeAttachment() as WsAttachment | null;
     if (!attachment?.playerId) return;
 
-    // Only mark disconnected if no newer active socket exists for this player
     const activeForPlayer = this.ctx
       .getWebSockets(attachment.playerId)
       .filter((s) => s !== ws);

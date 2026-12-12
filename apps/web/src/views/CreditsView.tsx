@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Locale } from '@veil/game-core';
+import type { Locale } from '@veil/game-core/public';
 import { VeilLogo } from '../components/VeilLogo';
 
 export const CreditsView: React.FC<{ locale: Locale }> = ({ locale }) => {

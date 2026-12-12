@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Locale } from '@veil/game-core';
+import type { Locale } from '@veil/game-core/public';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AppRoute } from '../components/TopNav';
 

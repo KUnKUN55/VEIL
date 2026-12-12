@@ -8,27 +8,27 @@ import type { ScenarioDefinition } from '../types/index.js';
  */
 export const scenarioTheLastNight: ScenarioDefinition = {
   schemaVersion: '1.0',
-  id: 'the-last-night',
-  code: 'CASE-01',
+  id: 'case-001',
+  code: 'CASE-001',
   title: {
     th: 'คืนสุดท้ายที่เรือนริมคลอง',
     en: 'The Last Night',
   },
   subtitle: {
-    th: 'เสียงทะเลาะในห้องหนังสือ · นาฬิกาที่เดินเร็วครึ่งชั่วโมง · ตะเกียงที่ไม่มีใครตั้งใจจุด',
-    en: 'An Argument in the Study · A Clock Thirty Minutes Fast · A Lamp Left Burning',
+    th: 'ประตูที่ลงกลอนจากด้านใน · ฝนที่ตกไม่ขาดสาย · เวลาที่ไม่ตรงกัน',
+    en: 'A Bolted Door · Endless Rain · Disputed Hours',
   },
   tagline: {
-    th: 'ทุกคนมีความลับที่ไม่อยากเปิดเผย — แต่ความลับไม่ใช่หลักฐานของการฆาตกรรม',
-    en: 'Everyone has something to hide — yet a secret is not proof of murder.',
+    th: 'ทุกคนมีความลับที่ไม่อยากเปิดเผย — แต่ไม่มีใครจำคืนนี้ได้ครบทั้งคืน',
+    en: 'Everyone has something to hide — yet nobody remembers the whole night.',
   },
   shortDescription: {
-    th: 'คืนฝนตกหนักที่เรือนไม้ริมคลองของตระกูลอัครเดช ก่อนวันอ่านพินัยกรรม ทุกคนเชื่อว่าเจ้าบ้านถูกฆาตกรรมในห้องหนังสือที่ล็อกจากด้านใน แต่ยิ่งสืบสวนกลับพบความทรงจำที่ขัดแย้งกันเอง',
-    en: 'During a storm-lashed estate gathering at a heritage canal manor, the patriarch collapses inside a locked study. Everyone suspects murder — until conflicting memories reveal a far more haunting truth.',
+    th: 'ฝนตกหนักตัดขาดเรือนไม้ริมคลองตลอดคืน ประตูห้องหนังสือปิดตายจากด้านใน และไม่มีใครจดจำช่วงเวลาเดียวกันได้ตรงกันสักคน',
+    en: 'Torrential rain seals off the timber canal manor. The study stands bolted from within, and no two witnesses remember the same hour.',
   },
   fullBackground: {
-    th: 'วันที่ 14 พฤศจิกายน ค.ศ. 1978 ฝนตกหนักตลอดแนวคลองบางกอกน้อย คุณหลวงอัครเดชเรียกทายาท แพทย์ประจำตระกูล ทนายความ และผู้ดูแลเรือนมารวมตัวกันเพื่อปรับแก้พินัยกรรมฉบับใหม่ เวลา 22:30 น. พ่อบ้านพบร่างคุณหลวงหมดสติและเสียชีวิตในห้องหนังสือที่ลงกลอนจากด้านใน กลิ่นน้ำมันก๊าดคละคลุ้ง ขวดยาโรคหัวใจหล่นแตก และหลายคนได้ยินเสียงโต้เถียงก่อนเกิดเหตุ',
-    en: 'On November 14, 1978, torrential rain seals off the Akaradej canal manor. Patriarch Luang Akaradej summons heirs, his physician, his solicitor, and household retainers to revise his will. At 22:30, he is found deceased inside the bolted study amidst kerosene fumes, a shattered heart-medicine vial, and reports of an earlier heated argument.',
+    th: 'วันที่ 14 พฤศจิกายน ค.ศ. 1978 ฝนตกหนักตัดขาดเรือนไม้ริมคลองบางกอกน้อย สมาชิกตระกูลและผู้เกี่ยวข้องมารวมตัวกันในคืนก่อนวันอ่านพินัยกรรม เวลา 22:30 น. พบร่างเจ้าบ้านหมดสติและเสียชีวิตในห้องหนังสือที่ลงกลอนจากด้านใน กลิ่นน้ำมันก๊าดคละคลุ้ง เศษแก้วสีชาหล่นแตก และทุกคนต่างมีเรื่องที่ยังไม่ยอมพูดออกมา',
+    en: 'November 14, 1978. A storm cuts off the Akaradej timber canal manor on the eve of a will revision. At 22:30, the patriarch is found lifeless inside a study bolted from within, amid kerosene fumes, shattered amber glass, and voices that cannot agree on what they heard.',
   },
   category: 'ACCIDENT_MYSTERY',
   secondaryCategories: ['TRAGIC_MYSTERY'],
@@ -38,16 +38,16 @@ export const scenarioTheLastNight: ScenarioDefinition = {
   maxPlayers: 8,
   estimatedMinutes: 30,
   totalRounds: 4,
-  coverArtwork: '/artwork/scenario-last-night.jpg',
+  coverArtwork: '/artwork/case-001.jpg',
   ambientTrack: 'rain-manor',
   contentWarnings: [
     {
-      th: 'การเสียชีวิตจากอุบัติเหตุ ความตึงเครียดในครอบครัว และความลับส่วนตัว',
-      en: 'Accidental death, family conflict, and psychological tension',
+      th: 'การสูญเสียบุคคลในครอบครัว ความตึงเครียด และความลับส่วนตัว',
+      en: 'Family loss, emotional tension, and guarded secrets',
     },
   ],
   truth: {
-    scenarioId: 'the-last-night',
+    scenarioId: 'case-001',
     mainIncident: {
       th: 'คุณหลวงอัครเดชเสียชีวิตจากภาวะหัวใจล้มเหลวเฉียบพลันร่วมกับการสูดควันตะเกียงน้ำมันก๊าดในห้องปิดทึบ ไม่มีผู้ใดวางแผนฆาตกรรม',
       en: 'Luang Akaradej died from acute cardiac failure compounded by kerosene fumes in an unventilated room. There was no murderer.',
@@ -843,14 +843,14 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     // Public Setup & Events
     {
       id: 'ln-evt-1',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVENT',
       title: { th: 'ประตูห้องหนังสือที่ลงกลอนจากด้านใน', en: 'The Bolted Study Door' },
       description: {
         th: 'เวลา 22:30 น. พ่อบ้านงัดประตูห้องหนังสือเข้าไปพบร่างคุณหลวงอัครเดชสิ้นลมข้างโต๊ะทำงาน กลอนทองเหลืองยังขัดอยู่ด้านใน กลิ่นน้ำมันก๊าดคละคลุ้ง และขวดแก้วสีชาหล่นแตกข้างมือ',
         en: 'At 22:30, the study door is forced open. Luang Akaradej lies lifeless beside his desk, the brass bolt slid from inside, kerosene fumes thick in the air, and an amber glass bottle shattered near his hand.',
       },
-      artwork: '/artwork/scenario-last-night.jpg',
+      artwork: '/artwork/case-001.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 1,
       archiveCode: 'EVT-01',
@@ -860,7 +860,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-ev-watch',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVIDENCE',
       title: { th: 'นาฬิกาพกทองเหลืองที่หยุดเดิน', en: 'Stopped Brass Pocket Watch' },
       description: {
@@ -877,7 +877,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-ev-lamp',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVIDENCE',
       title: { th: 'ตะเกียงน้ำมันก๊าดไส้ไหม้ดำ', en: 'Soot-Choked Brass Oil Lamp' },
       description: {
@@ -894,7 +894,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-evt-2',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVENT',
       title: { th: 'พายุตัดสายโทรศัพท์เรือนริมคลอง', en: 'Storm Severs the Telephone Line' },
       description: {
@@ -911,7 +911,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-ev-ledger-note',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVIDENCE',
       title: { th: 'รอยดินสอในลิ้นชักโต๊ะหนังสือ', en: 'Scratched Desk Drawer & Debt Slip' },
       description: {
@@ -928,7 +928,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-ev-repair-slip',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVIDENCE',
       title: { th: 'ใบแจ้งซ่อมนาฬิกาแขวนโถงใหญ่', en: 'Hall Clock Repair Slip' },
       description: {
@@ -945,7 +945,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-ev-intact-vial',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVIDENCE',
       title: { th: 'ขวดยาหัวใจที่ยังเต็มหลังชั้นหนังสือ', en: 'Intact Heart-Medicine Vial Behind Books' },
       description: {
@@ -962,7 +962,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-ev-shutter-mud',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVIDENCE',
       title: { th: 'รอยโคลนบนขอสับบานกระทุ้งทุกบาน', en: 'Muddy Handprints on Every Veranda Shutter' },
       description: {
@@ -979,7 +979,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-crisis-3',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'CRISIS',
       title: { th: 'ไฟดับทั่วเรือน — ความเงียบใต้แสงเทียน', en: 'Blackout Across the Manor' },
       description: {
@@ -999,14 +999,14 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-evt-4',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'EVENT',
       title: { th: 'แสงแรกเหนือคลองและคำตัดสินสุดท้าย', en: 'First Light & The Final Verdict' },
       description: {
         th: 'เสียงเรือตำรวจดังแว่วมาจากปากคลอง อีกไม่กี่นาทีทุกคนต้องให้การร่วมกันว่าจะชี้ตัว "ฆาตกร" หรือยืนยันความจริงที่เกิดขึ้นในห้องหนังสือนั้น',
         en: 'A police launch approaches down the canal. Within minutes, the household must decide: name a killer, or stand by the reconstructed truth.',
       },
-      artwork: '/artwork/scenario-last-night.jpg',
+      artwork: '/artwork/case-001.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 4,
       archiveCode: 'EVT-04',
@@ -1016,7 +1016,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     // Private Memory & Message Cards
     {
       id: 'ln-mem-daughter',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: เสียงทะเลาะเวลา 21:45 น.', en: 'Memory: Argument at 21:45' },
@@ -1035,7 +1035,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-mem-nephew',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: ลิ้นชักโต๊ะและขวดสีชา', en: 'Memory: The Desk Drawer & Amber Vial' },
@@ -1054,7 +1054,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-mem-doctor',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MEMORY',
       memorySubtype: 'FALSE',
       title: { th: 'ความทรงจำ: เศษแก้วขวดยาหัวใจ', en: 'Memory: Shattered Heart-Medicine Glass' },
@@ -1073,7 +1073,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-mem-lawyer',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: นาฬิกาข้อมือตอนเดินออก', en: 'Memory: Wristwatch Upon Leaving' },
@@ -1092,7 +1092,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-mem-caretaker',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: พายุฝนและขอสับหน้าต่าง', en: 'Memory: Latching Shutters in the Squall' },
@@ -1111,7 +1111,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-mem-widow',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: เงาลึกลับขังคนไว้ข้างใน', en: 'Memory: Shadow Locking the Window' },
@@ -1129,7 +1129,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-msg-last',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MESSAGE',
       messageSubtype: 'LAST_MESSAGE',
       title: { th: 'ข้อความบนโต๊ะ: "หายใจไม่ออก หาขวดยาไม่พบ"', en: 'Blotter Note: "Cannot Breathe, Vial Missing"' },
@@ -1148,7 +1148,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-msg-radio',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'บันทึกเทียบเวลาวิทยุ 22:00 น.', en: 'Radio 22:00 Time Sync Note' },
@@ -1166,7 +1166,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-msg-fumes',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'MESSAGE',
       messageSubtype: 'UNVERIFIED',
       title: { th: 'กลิ่นควันใต้ชายคาเวลาสี่ทุ่ม', en: 'Kerosene Smoke Under the Eaves' },
@@ -1184,7 +1184,7 @@ export const scenarioTheLastNight: ScenarioDefinition = {
     },
     {
       id: 'ln-dec-3',
-      scenarioId: 'the-last-night',
+      scenarioId: 'case-001',
       type: 'DECISION',
       title: { th: 'การตัดสินใจ: เปิดผนึกลิ้นชักส่วนตัวหรือไม่', en: 'Decision: Break Open the Private Ledger?' },
       description: {

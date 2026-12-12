@@ -20,9 +20,20 @@ export default defineConfig({
     sourcemap: false,
     rollupOptions: {
       output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom', 'lucide-react'],
-          engine: ['@veil/game-core'],
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            return 'vendor';
+          }
+          // Strictly isolate the full offline game-core engine into a lazy chunk
+          // NEVER loaded by Landing, Case Archive, or Online Multiplayer!
+          if (
+            id.includes('packages/game-core/dist/scenarios') ||
+            id.includes('packages/game-core/dist/engine/TruthEngine') ||
+            id.includes('packages/game-core/dist/engine/SharedGameRules')
+          ) {
+            return 'local-offline-vault';
+          }
+          return undefined;
         },
       },
     },

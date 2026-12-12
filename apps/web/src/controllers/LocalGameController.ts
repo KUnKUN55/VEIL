@@ -1,15 +1,18 @@
-import {
-  SharedGameRules,
-  getScenarioById,
-  type ActionType,
-  type GameSettings,
-  type GameState,
-  type PlayerProjectedView,
-} from '@veil/game-core';
+import type {
+  ActionType,
+  GameSettings,
+  GameState,
+  PlayerProjectedView,
+  PublicCaseSummary,
+  ScenarioDefinition,
+  SpoilerAuditFinding,
+} from '@veil/game-core/public';
 
 const LOCAL_STORAGE_KEY = 'veil_local_session_v1';
 const IDB_DB_NAME = 'veil_local_db';
 const IDB_STORE = 'sessions';
+
+type FullGameCoreModule = typeof import('@veil/game-core');
 
 export interface LocalPlayerSetup {
   name: string;
@@ -17,7 +20,8 @@ export interface LocalPlayerSetup {
 }
 
 export interface LocalStartConfig {
-  scenarioId: string;
+  selectionMode: 'MANUAL' | 'RANDOM';
+  scenarioId: string | null;
   players: LocalPlayerSetup[];
   settings: Partial<GameSettings>;
 }
@@ -25,14 +29,31 @@ export interface LocalStartConfig {
 /**
  * Strictly Offline Local Pass & Play Controller.
  * NEVER invokes online APIs or WebSockets.
- * Stores active game progress locally in IndexedDB (with localStorage mirror for instant sync recovery).
+ * Lazily loads the full offline game engine ONLY when Local Pass & Play or local JSON import is used —
+ * keeping the Online Multiplayer browser bundle 100% free of Hidden Truth data.
  */
 export class LocalGameController {
+  private core: FullGameCoreModule | null = null;
   private state: GameState | null = null;
+  private playedCaseIds: string[] = [];
   private listeners = new Set<() => void>();
 
   constructor() {
     this.hydrateSync();
+  }
+
+  private async ensureCore(): Promise<FullGameCoreModule> {
+    if (!this.core) {
+      this.core = await import('@veil/game-core');
+    }
+    return this.core;
+  }
+
+  async preloadForResume(): Promise<boolean> {
+    if (!this.state) return false;
+    await this.ensureCore();
+    this.emit();
+    return true;
   }
 
   private emit(): void {
@@ -55,7 +76,7 @@ export class LocalGameController {
         }
       }
     } catch {
-      // Ignore corrupt local snapshot
+      // Ignore corrupt snapshot
     }
   }
 
@@ -67,11 +88,16 @@ export class LocalGameController {
       return;
     }
     try {
-      const serialized = JSON.stringify(this.state);
+      // Strip any TruthFile prior to ENDED (already null by engine invariant)
+      const safeSnapshot: GameState = {
+        ...this.state,
+        truthFile: this.state.phase === 'ENDED' ? this.state.truthFile : null,
+      };
+      const serialized = JSON.stringify(safeSnapshot);
       window.localStorage.setItem(LOCAL_STORAGE_KEY, serialized);
-      void this.writeIndexedDb(this.state);
+      void this.writeIndexedDb(safeSnapshot);
     } catch {
-      // Ignore quota errors
+      // Ignore storage quota errors
     }
   }
 
@@ -122,19 +148,61 @@ export class LocalGameController {
     return this.state !== null;
   }
 
+  isEngineLoaded(): boolean {
+    return this.core !== null;
+  }
+
   getRawState(): GameState | null {
     return this.state;
   }
 
-  startNewLocalGame(config: LocalStartConfig): GameState {
-    const scenario = getScenarioById(config.scenarioId);
-    if (!scenario) {
-      throw new Error(`Scenario not found: ${config.scenarioId}`);
+  async importCustomScenarioJson(
+    rawJson: string
+  ): Promise<{
+    ok: boolean;
+    summary?: PublicCaseSummary;
+    errorMessage?: string;
+    spoilerFindings?: SpoilerAuditFinding[];
+  }> {
+    const core = await this.ensureCore();
+    const parsed = JSON.parse(rawJson) as ScenarioDefinition;
+    const validation = core.registerCustomScenario(parsed);
+    if (!validation.valid) {
+      return {
+        ok: false,
+        errorMessage: validation.issues
+          .map((i) => `${i.code}: ${i.message}`)
+          .join(' | '),
+      };
     }
-    const seedArr = new Uint32Array(1);
+    return {
+      ok: true,
+      summary: core.toPublicCaseSummary(parsed),
+    };
+  }
+
+  async startNewLocalGame(config: LocalStartConfig): Promise<GameState> {
+    const core = await this.ensureCore();
+    const seedArr = new Uint32Array(2);
     crypto.getRandomValues(seedArr);
 
-    this.state = SharedGameRules.startGame({
+    const scenario =
+      config.selectionMode === 'RANDOM' || !config.scenarioId
+        ? core.pickRandomEligibleScenario(
+            config.players.length,
+            seedArr[1]!,
+            this.playedCaseIds
+          )
+        : core.getScenarioById(config.scenarioId);
+
+    if (!scenario) {
+      throw new Error(`Case not found: ${config.scenarioId ?? 'RANDOM'}`);
+    }
+    if (!this.playedCaseIds.includes(scenario.id)) {
+      this.playedCaseIds.push(scenario.id);
+    }
+
+    this.state = core.SharedGameRules.startGame({
       sessionId: `local-${Date.now()}`,
       roomCode: null,
       mode: 'LOCAL',
@@ -169,17 +237,21 @@ export class LocalGameController {
   }
 
   getProjectedViewForPlayer(playerId: string): PlayerProjectedView | null {
-    if (!this.state) return null;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return null;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return null;
-    return SharedGameRules.projectStateForPlayer(scenario, this.state, playerId);
+    return this.core.SharedGameRules.projectStateForPlayer(
+      scenario,
+      this.state,
+      playerId
+    );
   }
 
   advancePhase(): void {
-    if (!this.state) return;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return;
-    this.state = SharedGameRules.advancePhase(scenario, this.state);
+    this.state = this.core.SharedGameRules.advancePhase(scenario, this.state);
     this.persist();
     this.emit();
   }
@@ -190,8 +262,8 @@ export class LocalGameController {
     recipientPlayerId?: string | null;
     isAnonymous?: boolean;
   }): void {
-    if (!this.state) return;
-    this.state = SharedGameRules.submitMessage(this.state, input);
+    if (!this.state || !this.core) return;
+    this.state = this.core.SharedGameRules.submitMessage(this.state, input);
     this.persist();
     this.emit();
   }
@@ -202,10 +274,10 @@ export class LocalGameController {
     slotTimestamp: string;
     note: string;
   }): void {
-    if (!this.state) return;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return;
-    this.state = SharedGameRules.pinEvidenceToTimeline(
+    this.state = this.core.SharedGameRules.pinEvidenceToTimeline(
       scenario,
       this.state,
       input
@@ -220,10 +292,10 @@ export class LocalGameController {
     cardIdB: string;
     hypothesis: string;
   }): void {
-    if (!this.state) return;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return;
-    this.state = SharedGameRules.linkEvidenceOnBoard(
+    this.state = this.core.SharedGameRules.linkEvidenceOnBoard(
       scenario,
       this.state,
       input
@@ -233,10 +305,10 @@ export class LocalGameController {
   }
 
   revealCard(playerId: string, cardId: string): void {
-    if (!this.state) return;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return;
-    this.state = SharedGameRules.revealCard(
+    this.state = this.core.SharedGameRules.revealCard(
       scenario,
       this.state,
       playerId,
@@ -247,10 +319,10 @@ export class LocalGameController {
   }
 
   revealSecret(playerId: string): void {
-    if (!this.state) return;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return;
-    this.state = SharedGameRules.revealPersonalSecret(
+    this.state = this.core.SharedGameRules.revealPersonalSecret(
       scenario,
       this.state,
       playerId
@@ -266,10 +338,10 @@ export class LocalGameController {
     secondaryTargetId?: string;
     note?: string;
   }): void {
-    if (!this.state) return;
-    const scenario = getScenarioById(this.state.scenarioId);
+    if (!this.state || !this.core) return;
+    const scenario = this.core.getScenarioById(this.state.scenarioId);
     if (!scenario) return;
-    this.state = SharedGameRules.submitAction(scenario, this.state, {
+    this.state = this.core.SharedGameRules.submitAction(scenario, this.state, {
       actionId: `loc-act-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       ...input,
     });
@@ -278,8 +350,12 @@ export class LocalGameController {
   }
 
   submitVote(playerId: string, optionId: string): void {
-    if (!this.state) return;
-    this.state = SharedGameRules.submitVote(this.state, playerId, optionId);
+    if (!this.state || !this.core) return;
+    this.state = this.core.SharedGameRules.submitVote(
+      this.state,
+      playerId,
+      optionId
+    );
     this.persist();
     this.emit();
   }

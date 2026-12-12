@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { Locale } from '@veil/game-core';
+import type { Locale } from '@veil/game-core/public';
 import { Eye, EyeOff, Lock, ShieldAlert } from 'lucide-react';
 import { soundEngine } from '../audio/SoundEngine';
 

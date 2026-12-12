@@ -12,6 +12,7 @@ import { ActionEngine, type SubmitActionInput } from './ActionEngine.js';
 import { CardEngine } from './CardEngine.js';
 import { EndingEngine } from './EndingEngine.js';
 import { RoleEngine } from './RoleEngine.js';
+import { toPublicCaseSummary } from './SpoilerAuditor.js';
 import { TruthEngine } from './TruthEngine.js';
 import { VotingEngine } from './VotingEngine.js';
 
@@ -718,14 +719,30 @@ export class SharedGameRules {
       privateActionNotes,
     };
 
+    const roundScript = scenario.rounds.find(
+      (r) => r.roundNumber === state.currentRound
+    );
+    const allowedActions = this.getAllowedActionsForPlayer(
+      scenario,
+      state,
+      viewerPlayerId
+    );
+
     return {
       sessionId: state.sessionId,
       roomCode: state.roomCode,
       mode: state.mode,
       scenarioId: state.scenarioId,
+      caseInfo: toPublicCaseSummary(scenario),
       phase: state.phase,
       currentRound: state.currentRound,
       totalRounds: state.totalRounds,
+      currentRoundTitle: roundScript?.title ?? {
+        th: `รอบที่ ${state.currentRound}`,
+        en: `Round ${state.currentRound}`,
+      },
+      currentRoundIntro: roundScript?.narrativeIntro ?? { th: '', en: '' },
+      allowedActions,
       phaseStartedAt: state.phaseStartedAt,
       phaseDurationSeconds: state.phaseDurationSeconds,
       tension: state.tension,

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Locale } from '@veil/game-core';
+import type { Locale } from '@veil/game-core/public';
 import { Volume2, VolumeX, Globe, Settings, BookOpen, FolderOpen } from 'lucide-react';
 import { VeilLogo } from './VeilLogo';
 import { UI_TEXT, pickText } from '../i18n/translations';

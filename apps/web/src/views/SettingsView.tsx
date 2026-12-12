@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Locale } from '@veil/game-core';
+import type { Locale } from '@veil/game-core/public';
 import { Volume2, Globe, Sparkles, Trash2 } from 'lucide-react';
 import type { AudioSettings } from '../audio/SoundEngine';
 

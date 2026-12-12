@@ -2,7 +2,10 @@ import type {
   ActionType,
   GameSettings,
   PlayerProjectedView,
+  PublicCaseSummary,
 } from '@veil/game-core';
+
+export type CaseSelectionMode = 'MANUAL' | 'RANDOM';
 
 export interface LobbyPlayer {
   id: string;
@@ -15,7 +18,12 @@ export interface LobbyPlayer {
 
 export interface RoomLobbySnapshot {
   roomCode: string;
-  scenarioId: string;
+  selectionMode: CaseSelectionMode;
+  /**
+   * Strictly null while in LOBBY with selectionMode === 'RANDOM' so nobody (not even Host) knows the drawn case before start.
+   */
+  scenarioId: string | null;
+  selectedCase: PublicCaseSummary | null;
   phase: 'LOBBY' | 'IN_GAME' | 'ENDED';
   players: LobbyPlayer[];
   settings: GameSettings;
@@ -26,7 +34,7 @@ export interface RoomLobbySnapshot {
 export type ClientCommand =
   | { type: 'PING'; ts?: number }
   | { type: 'SET_READY'; ready: boolean }
-  | { type: 'SELECT_SCENARIO'; scenarioId: string }
+  | { type: 'SELECT_SCENARIO'; selectionMode?: CaseSelectionMode; scenarioId?: string | null }
   | { type: 'UPDATE_SETTINGS'; settings: Partial<GameSettings> }
   | { type: 'START_GAME' }
   | { type: 'ADVANCE_PHASE' }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { t, type CardDefinition, type Locale } from '@veil/game-core';
+import { t, type CardDefinition, type Locale } from '@veil/game-core/public';
 
 interface ArchivalCardProps {
   card: CardDefinition;

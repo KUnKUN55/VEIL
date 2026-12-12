@@ -24,11 +24,11 @@ const BASE_WS = `ws://127.0.0.1:${PORT}`;
 const PLAYERS_PER_ROOM = 8;
 const TIERS = [1, 5, 10, 15];
 const SCENARIOS = [
-  'the-last-night',
-  'the-empty-room',
-  'dont-answer',
-  'the-house-that-remembers',
-  'seven-minutes-before-dawn',
+  'case-001',
+  'case-002',
+  'case-003',
+  'case-004',
+  'case-005',
 ];
 
 function percentile(values, p) {

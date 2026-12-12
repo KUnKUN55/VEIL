@@ -8,27 +8,27 @@ import type { ScenarioDefinition } from '../types/index.js';
  */
 export const scenarioTheEmptyRoom: ScenarioDefinition = {
   schemaVersion: '1.0',
-  id: 'the-empty-room',
-  code: 'CASE-02',
+  id: 'case-002',
+  code: 'CASE-002',
   title: {
     th: 'ห้องหมายเลข 404 ที่ว่างเปล่า',
     en: 'The Empty Room',
   },
   subtitle: {
-    th: 'ถ้วยชาในแสงจันทร์ · ช่วงเวลาที่หายไป 18 นาที · ผู้ก่อเหตุที่ไม่รู้ตัว',
-    en: 'A Porcelain Cup in Moonlight · Eighteen Missing Minutes · An Unconscious Culprit',
+    th: 'ถ้วยชาในแสงจันทร์ · คืนไฟดับบนยอดดอย · สิบแปดนาทีที่เงียบงัน',
+    en: 'Porcelain in Moonlight · A Mountain Blackout · Eighteen Quiet Minutes',
   },
   tagline: {
-    th: 'บางครั้งมือที่ชงถ้วยชาให้เพื่อนสนิท กลับจำไม่ได้เลยว่าตัวเองเดินไปถึงหน้าประตู 404',
-    en: 'Sometimes the hand that poured the final cup remembers nothing past the corridor door.',
+    th: 'บางครั้งมือที่ถือถ้วยชาในความมืด กลับจดจำไม่ได้เลยว่าก้าวผ่านประตูห้องใดไป',
+    en: 'Sometimes a hand moving in the dark recalls nothing past the corridor door.',
   },
   shortDescription: {
-    th: 'ณ โรงแรมพักฟื้นกลางหุบเขาหมอก ภัณฑารักษ์ผู้ดูแลหอจดหมายเหตุถูกพบเสียชีวิตจากยาพิษในห้อง 404 ระหว่างคืนไฟดับ แต่ไม่มีใครเชื่อว่าคนในกลุ่มจะลงมือ — รวมทั้งตัวผู้ก่อเหตุเอง',
-    en: 'Inside a mist-locked mountain sanatorium archive during a blackout, the head curator dies from tainted tea inside Room 404. No one believes a friend did it — least of all the person who actually did.',
+    th: 'ไฟสำรองกลับมาสว่างในอาคารพักฟื้นกลางหมอก ประตูห้อง 404 แง้มเปิดทิ้งไว้ พร้อมถ้วยชาสีขาวใบเดียวและช่วงเวลาที่ขาดหายไปของใครบางคน',
+    en: 'Backup power returns inside a mist-locked mountain archive. Door 404 stands ajar, leaving one white teacup and an unaccounted stretch of midnight.',
   },
   fullBackground: {
-    th: 'คณะนักวิจัยและแพทย์ 8 คนเดินทางขึ้นมาจัดเก็บเอกสารโบราณที่อาคารพักฟื้นดอยผาหมอกซึ่งกำลังจะปิดตัวลง เวลา 23:45 น. หลังระบบไฟสำรองกลับมาทำงาน ทุกคนพบว่าห้อง 404 แง้มประตูอยู่ภายในมีเพียงถ้วยชาสีขาวใบเดียวและร่างไร้ลมหายใจของอาจารย์กฤต หัวหน้าโครงการ กล้องทางเดินบันทึกได้เพียงเงาเลือนรางตอน 23:18 น.',
-    en: 'Eight researchers, clinicians, and staff gather at the shuttering Doi Pha Mok mountain sanatorium to catalog rare medical archives. When backup lights flicker back on at 23:45, Door 404 stands ajar — revealing Chief Archivist Krit dead beside a white porcelain teacup, and a blurred corridor shadow recorded at 23:18.',
+    th: 'คณะผู้จัดเก็บจดหมายเหตุและเจ้าหน้าที่ 8 คนเดินทางขึ้นมายังอาคารพักฟื้นเก่าบนดอยผาหมอกก่อนวันปิดอาคาร เวลา 23:45 น. หลังไฟสำรองกลับมาทำงาน ประตูห้อง 404 แง้มออกเผยร่างหัวหน้าโครงการข้างถ้วยชาสีขาวที่เหลือครึ่งถ้วย กล้องทางเดินจับได้เพียงเงาเลือนรางตอน 23:18 น.',
+    en: 'Eight archivists, clinicians, and staff gather at the shuttering Doi Pha Mok mountain complex. When backup lights flicker back at 23:45, Door 404 stands ajar beside a half-finished white teacup and a single blurred corridor frame from 23:18.',
   },
   category: 'UNCONSCIOUS_KILLER',
   secondaryCategories: ['PSYCHOLOGICAL_MYSTERY'],
@@ -38,16 +38,16 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
   maxPlayers: 8,
   estimatedMinutes: 35,
   totalRounds: 4,
-  coverArtwork: '/artwork/scenario-empty-room.jpg',
+  coverArtwork: '/artwork/case-002.jpg',
   ambientTrack: 'empty-sanatorium',
   contentWarnings: [
     {
-      th: 'อาการหลงลืมชั่วขณะ การใช้ยาระงับประสาทผิดขนาด และภาวะทางจิตวิทยา',
-      en: 'Medication dosing error, dissociative amnesia, and psychological suspense',
+      th: 'ความสับสนทางความทรงจำ ความตึงเครียดในพื้นที่ปิด และภาวะกดดันทางจิตใจ',
+      en: 'Memory gaps, enclosed-space suspense, and psychological tension',
     },
   ],
   truth: {
-    scenarioId: 'the-empty-room',
+    scenarioId: 'case-002',
     mainIncident: {
       th: 'อาจารย์กฤตเสียชีวิตจากการดื่มชาคาโมมายล์ที่ผสมสารสกัดเบลลาดอนนาเกินขนาด โดยผู้ที่นำถ้วยชาไปวางให้ในห้อง 404 คือ "นิรันดร์" ขณะอยู่ในภาวะละเมอไร้สติจากยาระงับประสาททดลอง',
       en: 'Chief Archivist Krit died after drinking chamomile tea fatally dosed with belladonna extract — brewed and delivered to Room 404 by Niran during an acute sedative-induced sleepwalking fugue.',
@@ -841,14 +841,14 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
   cards: [
     {
       id: 'er-evt-1',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVENT',
       title: { th: 'ประตูห้อง 404 ที่แง้มเปิดในความเงียบ', en: 'Door 404 Standing Ajar' },
       description: {
         th: 'เวลา 23:45 น. แสงไฟสำรองติดขึ้นอีกครั้ง ประตูห้อง 404 แง้มออกเผยร่างอาจารย์กฤตที่สิ้นลมข้างโต๊ะไม้ มีเพียงถ้วยชาสีขาววางอยู่ครึ่งถ้วยโดยไร้ร่องรอยการต่อสู้',
         en: 'At 23:45, backup power returns. Door 404 stands slightly ajar; Krit sits lifeless beside a half-finished white porcelain teacup with zero sign of struggle.',
       },
-      artwork: '/artwork/scenario-empty-room.jpg',
+      artwork: '/artwork/case-002.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 1,
       archiveCode: 'EVT-01',
@@ -858,7 +858,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-ev-teacup',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVIDENCE',
       title: { th: 'ถ้วยชาสีขาวและกลิ่นเบลลาดอนนา', en: 'Porcelain Teacup & Belladonna Residue' },
       description: {
@@ -875,7 +875,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-ev-camera',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVIDENCE',
       title: { th: 'ภาพกล้องวงจรปิดทางเดิน 23:18 น.', en: 'Corridor Camera Frame (23:18)' },
       description: {
@@ -892,7 +892,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-evt-2',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVENT',
       title: { th: 'หน้ากระดาษที่หายไปจากสมุดคลังยา', en: 'Missing Page in the Dispensary Ledger' },
       description: {
@@ -909,7 +909,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-ev-formula',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVIDENCE',
       title: { th: 'เศษกระดาษสูตรยาระงับประสาทปี 1954', en: 'Torn 1954 Sedative Formula Slip' },
       description: {
@@ -926,7 +926,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-ev-pantry',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVIDENCE',
       title: { th: 'ขวดเบลลาดอนนาข้างโถน้ำผึ้งสมุนไพร', en: 'Belladonna Bottle Beside Herbal Honey' },
       description: {
@@ -943,7 +943,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-ev-cardigan',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVIDENCE',
       title: { th: 'คราบสีอำพันบนแขนเสื้อคลุมสีเทาห้อง 402', en: 'Amber Stain on Room 402 Grey Cardigan' },
       description: {
@@ -960,7 +960,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-ev-archive-1954',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVIDENCE',
       title: { th: 'แฟ้มคนไข้ปี 1954 — กรณีละเมอชงชา', en: '1954 Case File: Somnambulism Precedent' },
       description: {
@@ -977,7 +977,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-crisis-3',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'CRISIS',
       title: { th: 'พายุหมอกปิดเส้นทางลงดอย — เวลานับถอยหลัง', en: 'Fog Seals the Mountain Road — Shortened Clock' },
       description: {
@@ -997,14 +997,14 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-evt-4',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'EVENT',
       title: { th: 'คำตัดสินเหนือความทรงจำที่ว่างเปล่า', en: 'Verdict Over an Empty Memory' },
       description: {
         th: 'หมอกเริ่มจางลง รถตำรวจภูธรกำลังไต่ขึ้นดอยผาหมอก ทุกคนต้องตัดสินใจว่าจะชี้ตัว "ฆาตกรจงใจ" หรือเปิดเผยกลไกของภาวะละเมอและยาเกินขนาดอย่างครบถ้วน',
         en: 'Mist lifts as provincial police climb the ridge. Decide whether to indict a cold-blooded killer or declare the complete unconscious-fugue truth.',
       },
-      artwork: '/artwork/scenario-empty-room.jpg',
+      artwork: '/artwork/case-002.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 4,
       archiveCode: 'EVT-04',
@@ -1014,7 +1014,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     // Private Memories & Messages
     {
       id: 'er-mem-archivist',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MEMORY',
       memorySubtype: 'INCOMPLETE',
       title: { th: 'ความทรงจำที่ขาดหาย: คืนในห้อง 402', en: 'Incomplete Memory: Sleep in Room 402' },
@@ -1033,7 +1033,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-mem-doctor',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: เครื่องชั่งทองเหลืองที่คลาดเคลื่อน', en: 'Memory: The Faulty Brass Scale' },
@@ -1052,7 +1052,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-mem-clerk',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: ร่างเงียบงันหน้าประตู 404', en: 'Memory: Silent Figure at Door 404' },
@@ -1071,7 +1071,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-mem-assistant',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: สมุดคลังยาที่ถูกฉีก', en: 'Memory: Torn Dispensary Sheet' },
@@ -1089,7 +1089,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-mem-guard',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: ถาดชาและตู้สารตัวอย่าง', en: 'Memory: Unlocked Cabinet & Pantry Tray' },
@@ -1108,7 +1108,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-msg-photo',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'บันทึกล้างฟิล์ม: ดวงตาที่ไร้จุดโฟกัส', en: 'Darkroom Note: Vacant Eyes in Frame 14' },
@@ -1127,7 +1127,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-msg-nurse',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'คำเตือนจากปี 1954', en: 'Warning From 1954' },
@@ -1145,7 +1145,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-msg-krit-diary',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MESSAGE',
       messageSubtype: 'LAST_MESSAGE',
       title: { th: 'สมุดบันทึกอาจารย์กฤต (23:20 น.)', en: 'Krit’s Desk Note (23:20)' },
@@ -1164,7 +1164,7 @@ export const scenarioTheEmptyRoom: ScenarioDefinition = {
     },
     {
       id: 'er-msg-audit',
-      scenarioId: 'the-empty-room',
+      scenarioId: 'case-002',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'บันทึกตรวจคลังยาจากกระทรวง', en: 'Ministry Apothecary Audit Memo' },

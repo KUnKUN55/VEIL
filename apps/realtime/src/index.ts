@@ -1,3 +1,4 @@
+import { getPublicCaseSummaries } from '@veil/game-core';
 import { VeilRoomDO } from './VeilRoomDO.js';
 
 export { VeilRoomDO };
@@ -62,7 +63,19 @@ export default {
           status: 'ok',
           service: 'veil-realtime',
           architecture: 'cloudflare-durable-objects-ephemeral',
+          blindSelection: true,
           ts: Date.now(),
+        }),
+        env,
+        request
+      );
+    }
+
+    // GET /cases — Strictly spoiler-free PublicCaseSummary catalog (ZERO Hidden Truth or categories)
+    if (url.pathname === '/cases' && request.method === 'GET') {
+      return withCors(
+        Response.json({
+          cases: getPublicCaseSummaries(),
         }),
         env,
         request
@@ -73,11 +86,11 @@ export default {
     if (url.pathname === '/rooms' && request.method === 'POST') {
       const body = (await request.json().catch(() => ({}))) as {
         hostName?: string;
-        scenarioId?: string;
+        selectionMode?: 'MANUAL' | 'RANDOM';
+        scenarioId?: string | null;
         locale?: 'th' | 'en';
       };
 
-      // Try up to 4 generated codes to guarantee zero collision
       for (let attempt = 0; attempt < 4; attempt++) {
         const roomCode = generateRoomCode();
         const stub = env.VEIL_ROOM.getByName(roomCode);
@@ -87,7 +100,8 @@ export default {
           body: JSON.stringify({
             roomCode,
             hostName: body.hostName ?? 'Host',
-            scenarioId: body.scenarioId ?? 'the-last-night',
+            selectionMode: body.selectionMode ?? (body.scenarioId === 'RANDOM' ? 'RANDOM' : 'MANUAL'),
+            scenarioId: body.scenarioId ?? 'case-001',
             locale: body.locale ?? 'th',
           }),
         });

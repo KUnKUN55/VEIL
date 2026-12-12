@@ -17,6 +17,7 @@
     "test:core": "npm run test --workspace=@veil/game-core",
     "test:realtime": "npm run test --workspace=@veil/realtime",
     "test:load": "node scripts/load-test-15-rooms.mjs",
+    "audit:spoilers": "node scripts/spoiler-audit-bundle.mjs",
     "typecheck": "npm run typecheck --workspace=@veil/game-core && npm run typecheck --workspace=@veil/web && npm run typecheck --workspace=@veil/realtime"
   },
   "engines": {

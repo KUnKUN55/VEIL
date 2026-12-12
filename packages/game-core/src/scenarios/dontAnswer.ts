@@ -8,27 +8,27 @@ import type { ScenarioDefinition } from '../types/index.js';
  */
 export const scenarioDontAnswer: ScenarioDefinition = {
   schemaVersion: '1.0',
-  id: 'dont-answer',
-  code: 'CASE-03',
+  id: 'case-003',
+  code: 'CASE-003',
   title: {
     th: 'อย่ารับสายหลังเที่ยงคืน',
     en: "Don't Answer",
   },
   subtitle: {
-    th: 'สถานีสัญญาณรถไฟร้าง · โทรศัพท์หมุนที่ตัดสายแล้ว · เสียงที่รอคำตอบมา 12 ปี',
-    en: 'The Abandoned Signal Box · A Disconnected Rotary Phone · Twelve Years Waiting on the Line',
+    th: 'สถานีสัญญาณรถไฟร้าง · โทรศัพท์หมุนที่ตัดสายแล้ว · คืนครบรอบสิบสองปี',
+    en: 'An Abandoned Signal Box · A Severed Rotary Phone · Twelve Years Later',
   },
   tagline: {
     th: 'เมื่อสายโทรศัพท์ที่ถูกตัดขาดไปแล้วดังขึ้น — จงฟังให้ดีว่าเสียงปลายสายกำลังถามหาใคร',
     en: 'When a severed telephone line rings at midnight, listen closely before lifting the receiver.',
   },
   shortDescription: {
-    th: 'กลุ่มผู้เดินทางติดหมอกหนายามดึกภายในสถานีสัญญาณรถไฟร้างบ้านหิน ซึ่งนายสถานีหายตัวไปเมื่อ 12 ปีก่อน คืนนี้โทรศัพท์หมุนสีดำที่ไม่มีสายไฟกลับดังขึ้นพร้อมเสียงที่รู้จักความลับของทุกคน',
-    en: 'Stranded by midnight fog inside Ban Hin’s abandoned railway signal box — where the night dispatcher vanished twelve years ago — a severed black rotary phone begins to ring with voices echoing your own buried promises.',
+    th: 'หมอกขาวปิดล้อมสถานีสัญญาณรถไฟร้างในคืนครบรอบสิบสองปี ก่อนเสียงกริ่งจากโทรศัพท์ที่ถูกตัดสายแล้วจะดังขึ้นท่ามกลางความเงียบ',
+    en: 'White fog closes around a derelict railway signal station on a twelve-year anniversary — then the severed rotary telephone begins to ring.',
   },
   fullBackground: {
-    th: 'วันที่ 19 ตุลาคม ค.ศ. 2014 เวลา 00:17 น. ขบวนรถด่วนสายเหนือเกือบชนกันเพราะสัญญาณประแจรางขัดข้อง นายสถานีสมพงษ์หายตัวไปจากป้อมควบคุมในคืนนั้นโดยทิ้งไว้เพียงบันทึกโทรเลขไม่สมบูรณ์ สิบสองปีต่อมา คืนวันที่ 19 ตุลาคม เช่นเดียวกัน กลุ่มคนที่มีสายสัมพันธ์ลึกลับกับเหตุการณ์คืนนั้นมาติดหมอกอยู่ในสถานีร้างแห่งนี้ และโทรศัพท์หมุนที่สายถูกตัดขาดเริ่มส่งเสียงกริ่ง',
-    en: 'On October 19, 2014 at 00:17, an express train nearly derailed at Ban Hin Junction. Night dispatcher Sompong vanished from the signal box, leaving an unfinished telegraph strip. Twelve years to the hour, fog traps a group linked to that night inside the derelict station — and the disconnected rotary phone rings.',
+    th: 'คืนวันที่ 19 ตุลาคม ค.ศ. 2014 เวลา 00:17 น. เกิดเหตุระทึกกับขบวนรถด่วนสายเหนือที่สถานีสัญญาณบ้านหิน พร้อมการหายตัวไปของนายสถานีประจำกะดึก สิบสองปีต่อมาในคืนเดียวกัน กลุ่มผู้คนที่มีสายสัมพันธ์บางอย่างกับคืนนั้นมาติดหมอกอยู่ในป้อมควบคุมร้าง และโทรศัพท์หมุนสีดำที่สายถูกตัดขาดเริ่มส่งเสียงกริ่ง',
+    en: 'At 00:17 on October 19, 2014, a crisis struck Express 109 at Ban Hin Junction and the night dispatcher vanished without trace. Twelve years to the night, fog strands a group linked to that evening inside the abandoned signal box as a disconnected black rotary phone rings.',
   },
   category: 'SUPERNATURAL_MYSTERY',
   secondaryCategories: ['DISAPPEARANCE', 'SURVIVAL_HORROR'],
@@ -38,16 +38,16 @@ export const scenarioDontAnswer: ScenarioDefinition = {
   maxPlayers: 8,
   estimatedMinutes: 30,
   totalRounds: 4,
-  coverArtwork: '/artwork/scenario-dont-answer.jpg',
+  coverArtwork: '/artwork/case-003.jpg',
   ambientTrack: 'signal-station',
   contentWarnings: [
     {
-      th: 'ปรากฏการณ์เหนือธรรมชาติ บรรยากาศกดดัน และการหายตัวไปอย่างลึกลับ',
-      en: 'Supernatural acoustic phenomena, isolation tension, and mysterious disappearance',
+      th: 'บรรยากาศกดดัน ความโดดเดี่ยว และเหตุการณ์ปริศนาที่ยังหาคำตอบไม่ได้',
+      en: 'Isolation tension, eerie phenomena, and unresolved disappearance',
     },
   ],
   truth: {
-    scenarioId: 'dont-answer',
+    scenarioId: 'case-003',
     mainIncident: {
       th: 'ไม่มีฆาตกร นายสถานีสมพงษ์ไม่ได้หนีความผิด แต่ถูก "เสียงสะท้อนสัญญาณ" (The Echo) ดึงกักไว้ในห้วงเวลา 00:17 น. เพราะคืนนั้นมีคนสับคันโยกสลับรางเพื่อช่วยรถไฟแต่บันทึกความจริงถูกทำลายจนสมพงษ์ถูกตราหน้าว่าละทิ้งหน้าที่',
       en: 'There was no murderer. Dispatcher Sompong did not flee in guilt — after manually throwing the storm-jammed switch at 00:17 to save the express train, his clearance log was suppressed, trapping an acoustic Echo inside the station until the true 00:17 clearance is acknowledged.',
@@ -834,14 +834,14 @@ export const scenarioDontAnswer: ScenarioDefinition = {
   cards: [
     {
       id: 'da-evt-1',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'ANOMALY',
       title: { th: 'กริ่งโทรศัพท์ที่ไร้สายเชื่อมต่อ', en: 'The Severed Phone Rings' },
       description: {
         th: 'เวลา 00:00 น. โทรศัพท์หมุนสีดำบนโต๊ะควบคุมส่งเสียงกริ่งกังวานทั้งที่สายทองแดงด้านหลังขาดห้อยอยู่กลางอากาศ เข็มนาฬิกาผนังกระตุกหยุดที่ 00:17 น.',
         en: 'At midnight, the black rotary telephone rings clearly despite its severed copper cord dangling loose. The wall clock jerks forward to 00:17.',
       },
-      artwork: '/artwork/scenario-dont-answer.jpg',
+      artwork: '/artwork/case-003.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 1,
       archiveCode: 'ANM-01',
@@ -852,7 +852,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-ev-coil',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'EVIDENCE',
       title: { th: 'แผงขดลวดรีเลย์สัญญาณที่ยังมีไฟสถิต', en: 'Charged Signal Relay Coil' },
       description: {
@@ -869,7 +869,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-ev-telegraph',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'EVIDENCE',
       title: { th: 'ม้วนแถบโทรเลขเตือนรางเสีย (23:55 น. ปี 2014)', en: 'Hidden Fault Telegraph Tape (23:55, 2014)' },
       description: {
@@ -886,7 +886,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-ev-lever',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'EVIDENCE',
       title: { th: 'คันโยกประแจเหล็กและเศษผ้าเครื่องแบบบนสะพานหิน', en: 'Manual Switch Lever & Torn Uniform Cuff' },
       description: {
@@ -903,7 +903,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-ev-logbook',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'EVIDENCE',
       title: { th: 'สมุดเวรสถานีบ้านหิน หน้าสุดท้าย', en: 'Ban Hin Station Duty Log — Final Page' },
       description: {
@@ -920,7 +920,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-ev-lantern',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'EVIDENCE',
       title: { th: 'ตะเกียงสัญญาณสีเขียวที่แตกร้าว', en: 'Cracked Green Signal Lantern' },
       description: {
@@ -937,7 +937,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-evt-2',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'ANOMALY',
       title: { th: 'เสียงกระซิบจากหูฟังที่ไม่มีใครยก', en: 'Whispers From an Unlifted Receiver' },
       description: {
@@ -954,7 +954,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-crisis-3',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'CRISIS',
       title: { th: 'หมอกขาวกลืนประตูสถานี — เสียงสะท้อนตัดการสื่อสาร', en: 'White Fog Seals the Doors — Private Comms Silenced' },
       description: {
@@ -974,14 +974,14 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-evt-4',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'EVENT',
       title: { th: 'เวลา 00:17 น. — เสียงกริ่งครั้งสุดท้าย', en: '00:17 — The Final Ring' },
       description: {
         th: 'หลอดไฟทังสเตนเหนือโต๊ะสว่างวาบ โทรศัพท์หมุนสีดำส่งเสียงกริ่งยาวครั้งสุดท้าย ทุกคนต้องตัดสินใจร่วมกันว่าจะยกหูตอบรับด้วยข้อความใด หรือปล่อยให้เสียงดับไปในหมอก',
         en: 'The overhead tungsten bulb flares as the rotary phone begins its final prolonged ring. Decide together how to answer — or whether to stay silent.',
       },
-      artwork: '/artwork/scenario-dont-answer.jpg',
+      artwork: '/artwork/case-003.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 4,
       archiveCode: 'EVT-04',
@@ -991,7 +991,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     // Private Memories & Messages
     {
       id: 'da-mem-daughter',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: คำนินทาเรื่องพ่อทิ้งสถานี', en: 'Memory: Rumors of Abandonment' },
@@ -1010,7 +1010,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-mem-supervisor',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: ตู้เหล็กที่ล็อกแถบโทรเลขไว้', en: 'Memory: Locking Away the Telegraph Tape' },
@@ -1029,7 +1029,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-mem-passenger',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: แรงกระชากกลางม่านหมอก', en: 'Memory: Violent Jolt in the Mist' },
@@ -1048,7 +1048,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-mem-medium',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: คำเตือนเรื่องสายลวง', en: 'Memory: Dread of the Phantom Call' },
@@ -1066,7 +1066,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-msg-morse',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'ถอดรหัสมอร์สจากแผงรีเลย์', en: 'Decoded Relay Morse Pulse' },
@@ -1085,7 +1085,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-msg-freight',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'บันทึกเดินรถสินค้าที่จอดเสีย', en: 'Stalled Freight Train Dispatch Note' },
@@ -1103,7 +1103,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-msg-press',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MESSAGE',
       messageSubtype: 'UNVERIFIED',
       title: { th: 'สำเนาข่าวปี 2014 ที่ตัดช่วงเวลาหายไป', en: 'Redacted 2014 Inquiry Excerpt' },
@@ -1121,7 +1121,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-msg-ravine',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'แผนที่จุดพบตะเกียงใต้สะพานหิน', en: 'Ravine Recovery Map' },
@@ -1139,7 +1139,7 @@ export const scenarioDontAnswer: ScenarioDefinition = {
     },
     {
       id: 'da-msg-echo-last',
-      scenarioId: 'dont-answer',
+      scenarioId: 'case-003',
       type: 'MESSAGE',
       messageSubtype: 'LAST_MESSAGE',
       title: { th: 'เสียงชัดถ้อยคำจากขดลวดรีเลย์', en: 'Clear Voice Through the Relay' },

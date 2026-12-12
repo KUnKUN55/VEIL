@@ -6,6 +6,7 @@ import type {
   ScenarioDefinition,
   TruthFileReport,
 } from '../types/index.js';
+import { toPublicCaseSummary } from './SpoilerAuditor.js';
 
 export class TruthEngine {
   /**
@@ -133,8 +134,14 @@ export class TruthEngine {
 
     return {
       scenarioId: scenario.id,
+      caseInfo: toPublicCaseSummary(scenario),
+      trueCategory: scenario.category,
+      trueSecondaryCategories: scenario.secondaryCategories ?? [],
+      trueCoopMode: scenario.coopMode,
       ending,
       truth: scenario.truth,
+      allCards: scenario.cards,
+      allHiddenConnections: scenario.truth.hiddenConnections,
       discoveredEvidenceIds,
       missedEvidenceIds,
       verifiedConnections,

@@ -252,10 +252,29 @@ export interface EndingDefinition {
   condition: EndingCondition;
 }
 
+export interface PublicCaseSummary {
+  id: string;
+  code: string;
+  title: LocalizedText;
+  subtitle: LocalizedText;
+  atmosphericTeaser: LocalizedText;
+  publicBriefing: LocalizedText;
+  coverArtwork: string;
+  minPlayers: number;
+  maxPlayers: number;
+  estimatedMinutes: number;
+  totalRounds: number;
+  difficulty: 'STANDARD' | 'INTRICATE' | 'PSYCHOLOGICAL';
+  contentWarnings: LocalizedText[];
+  classification: 'CLASSIFIED';
+  unlocked: boolean;
+  ambientTrack: AmbientTrackId;
+}
+
 export interface ScenarioDefinition {
   schemaVersion: '1.0';
   id: string;
-  code: string; // e.g. "CASE-01"
+  code: string; // e.g. "CASE-001"
   title: LocalizedText;
   subtitle: LocalizedText;
   tagline: LocalizedText;

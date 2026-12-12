@@ -1,10 +1,12 @@
 import type {
   ActionType,
+  CoopMode,
   EndingType,
   GamePhase,
   LocalizedText,
   PlayerStatus,
   PostIncidentRole,
+  ScenarioCategory,
   VoteRevealMode,
   VoteType,
 } from './common.js';
@@ -15,6 +17,7 @@ import type {
   HiddenConnection,
   InvestigationLead,
   MemoryReconciliation,
+  PublicCaseSummary,
   TimelineEvent,
   TruthDefinition,
   VoteOption,
@@ -133,8 +136,14 @@ export interface ObjectiveEvaluation {
 
 export interface TruthFileReport {
   scenarioId: string;
+  caseInfo: PublicCaseSummary;
+  trueCategory: ScenarioCategory;
+  trueSecondaryCategories: ScenarioCategory[];
+  trueCoopMode: CoopMode;
   ending: EndingDefinition;
   truth: TruthDefinition;
+  allCards: CardDefinition[];
+  allHiddenConnections: HiddenConnection[];
   discoveredEvidenceIds: string[];
   missedEvidenceIds: string[];
   verifiedConnections: HiddenConnection[];
@@ -251,9 +260,13 @@ export interface PlayerProjectedView {
   roomCode: string | null;
   mode: 'LOCAL' | 'ONLINE';
   scenarioId: string;
+  caseInfo: PublicCaseSummary;
   phase: GamePhase;
   currentRound: number;
   totalRounds: number;
+  currentRoundTitle: LocalizedText;
+  currentRoundIntro: LocalizedText;
+  allowedActions: ActionType[];
   phaseStartedAt: number;
   phaseDurationSeconds: number;
   tension: number;

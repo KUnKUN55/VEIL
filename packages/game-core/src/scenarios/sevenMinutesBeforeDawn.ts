@@ -9,27 +9,27 @@ import type { ScenarioDefinition } from '../types/index.js';
  */
 export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
   schemaVersion: '1.0',
-  id: 'seven-minutes-before-dawn',
-  code: 'CASE-05',
+  id: 'case-005',
+  code: 'CASE-005',
   title: {
     th: 'เจ็ดนาทีก่อนรุ่งสาง',
     en: 'Seven Minutes Before Dawn',
   },
   subtitle: {
-    th: 'ประภาคารศุลกากรชายฝั่ง · แตรหมอกที่หยุดเป่าเวลา 05:53 น. · ฆาตกรรมท่ามกลางสองแผนซ้อน',
-    en: 'The Coastal Customs Lighthouse · Foghorn Silenced at 05:53 · Murder Inside Two Overlapping Conspiracies',
+    th: 'ประภาคารศิลาชายฝั่ง · แตรหมอกที่เงียบเวลา 05:53 น. · หน้าสมุดที่หายไป',
+    en: 'The Stone Lighthouse · Silence at 05:53 · A Missing Ledger Page',
   },
   tagline: {
-    th: 'ในคืนที่มีคนโกหกพร้อมกันหลายคน — จงแยกให้ออกว่าใครกำลังซ่อน "ความผิดเล็ก" และใครกำลังซ่อน "ศพ"',
-    en: 'When multiple people lie at the same hour, separate who is hiding a crime from who is hiding a murder.',
+    th: 'ในคืนที่ทุกคนมีเรื่องปิดบังพร้อมกัน — เสียงแตรหมอกที่เงียบไปคือจุดเริ่มต้นของคำถามทั้งหมด',
+    en: 'On a night when everyone guards a secret, a silenced foghorn begins the reckoning.',
   },
   shortDescription: {
-    th: 'คืนสุดท้ายก่อนปิดประภาคารและคลังศุลกากรชายฝั่ง หัวหน้าผู้ตรวจการถูกพบเสียชีวิตข้างสมุดรหัสเดินเรือเวลา 05:53 น. — เจ็ดนาทีก่อนรุ่งสาง มีฆาตกรตัวจริงอยู่ในห้องนี้ แต่แผนลักลอบอีกเรื่องหนึ่งกำลังบดบังร่องรอยทั้งหมด',
-    en: 'On the final night before decommissioning a stone coastal lighthouse and customs vault, the Chief Inspector is found murdered beside an open cipher ledger at 05:53 — seven minutes before dawn. A real killer stands among you, masked by an unrelated smuggling conspiracy.',
+    th: 'เสียงแตรหมอกเหนือประภาคารศิลาขาดหายไปก่อนรุ่งสางเจ็ดนาที ท่ามกลางสมุดรหัสที่หายไปหนึ่งหน้าและคำให้การที่ทุกคนต่างซ่อนบางสิ่งไว้',
+    en: 'The coastal lighthouse foghorn cuts dead seven minutes before sunrise, leaving an open cipher ledger missing a page and a crew guarding quiet secrets.',
   },
   fullBackground: {
-    th: 'ประภาคารแหลมศิลาถูกใช้งานเป็นจุดตรวจเรือสินค้ามานานกว่าหกสิบปี คืนก่อนส่งมอบพื้นที่ หัวหน้าผู้ตรวจการชนินทร์เรียกเจ้าหน้าที่ประภาคาร เจ้าหน้าที่ศุลกากร กัปตันเรือขนส่ง นักบัญชี และผู้ช่วยมาร่วมตรวจนับคลังเอกสาร เวลา 05:53 น. เสียงแตรหมอกขาดหายกะทันหัน ทุกคนวิ่งขึ้นห้องหอจดหมายเหตุชั้นบนและพบชนินทร์ถูกตีศีรษะเสียชีวิตข้างโต๊ะศิลา พร้อมสมุดรหัสที่หายไปหนึ่งหน้า',
-    en: 'Laem Sila Lighthouse served as a maritime customs post for sixty years. On its final audit night, Chief Inspector Chanin convenes lighthouse staff, customs officers, a freighter captain, and clerks. At 05:53 the foghorn cuts dead. Rushing into the upper archive room, everyone finds Chanin fatally struck beside the slate desk with a cipher page torn away.',
+    th: 'คืนสุดท้ายก่อนปิดประภาคารและคลังศุลกากรแหลมศิลา หัวหน้าผู้ตรวจการเรียกเจ้าหน้าที่และผู้เกี่ยวข้องมาร่วมตรวจนับเอกสาร เวลา 05:53 น. เสียงแตรหมอกหยุดลงกะทันหัน ทุกคนวิ่งขึ้นห้องหอจดหมายเหตุชั้นบนและพบหัวหน้าผู้ตรวจการเสียชีวิตข้างโต๊ะศิลา พร้อมสมุดรหัสที่เปิดอ้าอยู่',
+    en: 'On the final audit night at Laem Sila coastal lighthouse, the foghorn abruptly cuts dead at 05:53. Rushing to the upper stone archive, the crew finds the Chief Inspector dead beside an open cipher ledger with one page freshly missing.',
   },
   category: 'MURDER_MYSTERY',
   secondaryCategories: ['CONSPIRACY'],
@@ -39,16 +39,16 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
   maxPlayers: 8,
   estimatedMinutes: 40,
   totalRounds: 5,
-  coverArtwork: '/artwork/scenario-seven-minutes.jpg',
+  coverArtwork: '/artwork/case-005.jpg',
   ambientTrack: 'coastal-lighthouse',
   contentWarnings: [
     {
-      th: 'คดีฆาตกรรม การสมคบคิด การหักหลัง และเป้าหมายส่วนตัวที่อาจขัดแย้งกัน',
-      en: 'Murder investigation, conspiracy, deception, and competing personal objectives',
+      th: 'การเสียชีวิตปริศนา ความขัดแย้งด้านผลประโยชน์ และการหักหลัง',
+      en: 'Suspicious death, competing agendas, and deception',
     },
   ],
   truth: {
-    scenarioId: 'seven-minutes-before-dawn',
+    scenarioId: 'case-005',
     mainIncident: {
       th: 'หัวหน้าผู้ตรวจการชนินทร์ถูกฆาตกรรมโดยเจตนาด้วยประแจทองเหลืองโดย "เวคิน (เจ้าหน้าที่บัญชีศุลกากร)" เวลา 05:48 น. เพื่อชิงหน้ารหัสที่พิสูจน์การยักยอกเงินกองทุนซ่อมประภาคาร — จากนั้นเวคินปิดวาล์วแตรหมอกเวลา 05:53 น. เพื่อปลอมแปลงเวลาตายให้ตรงกับช่วงที่ตนยืนอยู่กับคนอื่น!',
       en: 'Chief Inspector Chanin was deliberately murdered at 05:48 with a brass valve wrench by Customs Accountant Wekin to destroy a cipher page proving massive embezzlement — then Wekin tripped a delayed foghorn cut-off at 05:53 to fabricate an alibi!',
@@ -835,14 +835,14 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
   cards: [
     {
       id: 'sm-evt-1',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVENT',
       title: { th: '05:53 น. — แตรหมอกเงียบสงัด', en: '05:53 — The Foghorn Falls Silent' },
       description: {
         th: 'เจ็ดนาทีก่อนรุ่งสาง เสียงแตรหมอกประภาคารขาดหายกะทันหัน ทุกคนวิ่งขึ้นห้องจดหมายเหตุชั้นบนและพบหัวหน้าชนินทร์เสียชีวิตข้างโต๊ะศิลา สมุดรหัสเดินเรือเปิดอ้าและถูกฉีกหายไปหนึ่งหน้า',
         en: 'Seven minutes before dawn, the foghorn abruptly dies. Upstairs in the stone archive, Chief Inspector Chanin lies dead beside an open cipher ledger missing a freshly torn page.',
       },
-      artwork: '/artwork/scenario-seven-minutes.jpg',
+      artwork: '/artwork/case-005.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 1,
       archiveCode: 'EVT-01',
@@ -852,7 +852,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-ev-compass',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVIDENCE',
       title: { th: 'เข็มทิศพกเรือนทองเหลืองที่แตกร้าวเวลา 05:48 น.', en: 'Shattered Watch-Compass Frozen at 05:48' },
       description: {
@@ -869,7 +869,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-ev-boots',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVIDENCE',
       title: { th: 'รอยเท้าเปียกน้ำทะเลบนบันไดวน', en: 'Salt-Soaked Bootprints on the Spiral Stairs' },
       description: {
@@ -886,7 +886,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-ev-valve-cord',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVIDENCE',
       title: { th: 'เชือกป่านชุบน้ำมันและวาล์วแตรหมอกหน่วงเวลา', en: 'Oiled Hemp Delay Cord on Foghorn Valve' },
       description: {
@@ -903,7 +903,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-ev-cipher',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVIDENCE',
       title: { th: 'รอยกดคาร์บอนในสมุดรหัสงบประมาณ', en: 'Recovered Carbon Impression of Torn Cipher Page' },
       description: {
@@ -920,7 +920,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-ev-wrench',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVIDENCE',
       title: { th: 'ประแจทองเหลืองเปื้อนหมึกปากกาสีน้ำเงิน', en: 'Brass Valve Wrench With Blue Fountain Ink' },
       description: {
@@ -937,7 +937,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-ev-crates',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVIDENCE',
       title: { th: 'ลังโบราณวัตถุหนีภาษีและชะแลงที่ท่าเรือล่าง', en: 'Contraband Crates & Crowbar at Sea-Gate' },
       description: {
@@ -954,7 +954,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-evt-2',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVENT',
       title: { th: 'หมอกทะเลหนาจัด — เรือตรวจการณ์ต้องรอแสงเช้า', en: 'Sea Fog Delays the Patrol Boat' },
       description: {
@@ -971,7 +971,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-crisis-3',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'CRISIS',
       title: { th: 'สัญญาณไฟประภาคารดับวูบ — ห้ามกระซิบลับหลัง', en: 'Lighthouse Beam Cuts Out — Private Notes Blocked' },
       description: {
@@ -988,14 +988,14 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-evt-4',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVENT',
       title: { th: 'เสียงแตรเรือตรวจการณ์ในหมอกบาง', en: 'Patrol Boat Horn Through Thinning Mist' },
       description: {
         th: 'เหลือเวลาอีกเพียงสองรอบก่อนส่งตัวผู้ต้องหา ความลับเรื่องของหนีภาษีกับการยักยอกงบปี 2022 กำลังชนกันอย่างจัง',
         en: 'The patrol horn sounds offshore. Separate the smuggling cover-up from the 2022 embezzlement murder before dawn breaks.',
       },
-      artwork: '/artwork/scenario-seven-minutes.jpg',
+      artwork: '/artwork/case-005.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 4,
       archiveCode: 'EVT-04',
@@ -1004,14 +1004,14 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-evt-5',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'EVENT',
       title: { th: '06:00 น. — แสงอรุณและหมายจับใบเดียว', en: '06:00 — Sunrise & One Arrest Warrant' },
       description: {
         th: 'แสงอาทิตย์สีซีดจับยอดประภาคาร เรือตรวจการณ์เทียบท่าแล้ว ถึงเวลาชี้ตัวฆาตกรตัวจริงเพียงคนเดียว!',
         en: 'Pale sunlight touches the lighthouse dome as the patrol cutter docks. Name the single true murderer.',
       },
-      artwork: '/artwork/scenario-seven-minutes.jpg',
+      artwork: '/artwork/case-005.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 5,
       archiveCode: 'EVT-05',
@@ -1021,7 +1021,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     // Private Cards
     {
       id: 'sm-mem-radio',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: เวคินในห้องวิทยุเวลา 05:53 น.', en: 'Memory: Wekin Beside You at 05:53' },
@@ -1040,7 +1040,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-mem-clerk',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: เงาโลหะบนบันไดวน 05:52 น.', en: 'Memory: Metal Bar on Spiral Stairs at 05:52' },
@@ -1058,7 +1058,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-mem-captain',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: ความหวาดระแวงต่อคู่หูท่าเรือ', en: 'Memory: Suspicion at the Sea-Gate' },
@@ -1076,7 +1076,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-msg-accountant',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'หน้าสมุดรหัสที่ซ่อนในกระเป๋าเสื้อคลุม', en: 'Torn Cipher Page Hidden in Your Coat' },
@@ -1094,7 +1094,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-msg-investigator',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'คำสั่งสุดท้ายของหัวหน้าชนินทร์', en: 'Chanin’s Final Briefing' },
@@ -1113,7 +1113,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-msg-keeper',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'ชั้นเครื่องมือที่ว่างเปล่า (05:30 น.)', en: 'Empty Tool Rack (05:30)' },
@@ -1132,7 +1132,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-msg-medic',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'รายงานเวลาตาย 05:48 น.', en: 'Forensic Timing Estimate: 05:48' },
@@ -1151,7 +1151,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-msg-broker',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'ใบเสร็จปลอม 18 ล้านบาทปี 2022', en: 'Forged 18M Repair Bills (2022)' },
@@ -1169,7 +1169,7 @@ export const scenarioSevenMinutesBeforeDawn: ScenarioDefinition = {
     },
     {
       id: 'sm-msg-radio-tape',
-      scenarioId: 'seven-minutes-before-dawn',
+      scenarioId: 'case-005',
       type: 'MESSAGE',
       messageSubtype: 'LAST_MESSAGE',
       title: { th: 'เทปบันทึกคลื่นพายุ: เสียงกระแทก 05:48 น.', en: 'Weather Tape Playback: Thud at 05:48' },

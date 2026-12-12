@@ -1,10 +1,14 @@
-import type {
-  ActionType,
-  GameSettings,
-  PlayerProjectedView,
-} from '@veil/game-core';
+import {
+  PUBLIC_CASE_CATALOG,
+  type ActionType,
+  type GameSettings,
+  type PlayerProjectedView,
+  type PublicCaseSummary,
+} from '@veil/game-core/public';
 
 const ONLINE_SESSION_KEY = 'veil_online_session_v1';
+
+export type CaseSelectionMode = 'MANUAL' | 'RANDOM';
 
 export interface OnlineLobbyPlayer {
   id: string;
@@ -17,7 +21,9 @@ export interface OnlineLobbyPlayer {
 
 export interface OnlineLobbySnapshot {
   roomCode: string;
-  scenarioId: string;
+  selectionMode: CaseSelectionMode;
+  scenarioId: string | null;
+  selectedCase: PublicCaseSummary | null;
   phase: 'LOBBY' | 'IN_GAME' | 'ENDED';
   players: OnlineLobbyPlayer[];
   settings: GameSettings;
@@ -47,7 +53,6 @@ function getRealtimeHttpBase(): string {
   if (configured && configured.trim().length > 0) {
     return configured.replace(/\/+$/, '');
   }
-  // In local Vite dev, /api/realtime proxies transparently to Wrangler Durable Objects on :8787
   return '/api/realtime';
 }
 
@@ -64,7 +69,7 @@ function buildWsUrl(roomCode: string, playerId: string, token: string): string {
 
 /**
  * Strictly Online Multiplayer Controller communicating with Cloudflare Durable Objects (`apps/realtime`).
- * Completely isolated from LocalGameController and Local Storage sessions.
+ * Imports ONLY `@veil/game-core/public` — ZERO Hidden Truth ever touches the Online browser bundle.
  */
 export class OnlineGameController {
   private ws: WebSocket | null = null;
@@ -118,9 +123,24 @@ export class OnlineGameController {
     }
   }
 
+  async fetchPublicCases(): Promise<PublicCaseSummary[]> {
+    try {
+      const base = getRealtimeHttpBase();
+      const res = await fetch(`${base}/cases`);
+      if (!res.ok) return PUBLIC_CASE_CATALOG;
+      const data = (await res.json()) as { cases?: PublicCaseSummary[] };
+      return Array.isArray(data.cases) && data.cases.length > 0
+        ? data.cases
+        : PUBLIC_CASE_CATALOG;
+    } catch {
+      return PUBLIC_CASE_CATALOG;
+    }
+  }
+
   async createRoom(input: {
     hostName: string;
-    scenarioId: string;
+    selectionMode: CaseSelectionMode;
+    scenarioId: string | null;
     locale: 'th' | 'en';
   }): Promise<StoredOnlineCredentials> {
     this.snapshot = { ...this.snapshot, lastError: null, connectionStatus: 'CONNECTING' };
@@ -142,7 +162,7 @@ export class OnlineGameController {
     };
 
     if (!res.ok || !data.roomCode || !data.playerId || !data.token) {
-      const errMsg = data.message || 'Unable to create online room. Ensure the realtime server is running.';
+      const errMsg = data.message || 'Unable to create online room.';
       this.snapshot = { ...this.snapshot, connectionStatus: 'ERROR', lastError: errMsg };
       this.emit();
       throw new Error(errMsg);
@@ -326,7 +346,6 @@ export class OnlineGameController {
         this.emit();
         return;
       }
-      // Exponential backoff reconnect so browser drops / network blips heal automatically
       this.reconnectAttempt++;
       const delay = Math.min(8000, 600 * Math.pow(1.6, this.reconnectAttempt));
       this.snapshot = { ...this.snapshot, connectionStatus: 'RECONNECTING' };
@@ -374,8 +393,8 @@ export class OnlineGameController {
     this.send({ type: 'SET_READY', ready });
   }
 
-  selectScenario(scenarioId: string): void {
-    this.send({ type: 'SELECT_SCENARIO', scenarioId });
+  selectScenario(selectionMode: CaseSelectionMode, scenarioId: string | null): void {
+    this.send({ type: 'SELECT_SCENARIO', selectionMode, scenarioId });
   }
 
   updateSettings(settings: Partial<GameSettings>): void {

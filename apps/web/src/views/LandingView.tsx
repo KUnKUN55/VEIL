@@ -1,9 +1,9 @@
 import React from 'react';
 import {
-  BUILTIN_SCENARIOS,
+  PUBLIC_CASE_CATALOG,
   t,
   type Locale,
-} from '@veil/game-core';
+} from '@veil/game-core/public';
 import {
   ArrowRight,
   Users,
@@ -12,37 +12,43 @@ import {
   ShieldCheck,
   Clock,
   EyeOff,
+  Shuffle,
+  Lock,
 } from 'lucide-react';
 import { VeilLogo } from '../components/VeilLogo';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AppRoute } from '../components/TopNav';
+import { soundEngine } from '../audio/SoundEngine';
 
 interface LandingViewProps {
   locale: Locale;
   onNavigate: (r: AppRoute) => void;
-  onSelectScenario: (scenarioId: string, mode: 'ONLINE' | 'LOCAL') => void;
+  onSelectScenario: (
+    scenarioId: string | 'RANDOM',
+    mode: 'ONLINE' | 'LOCAL'
+  ) => void;
 }
 
 const PILLARS = [
   {
     code: '01',
-    th: 'ความจริงไม่เคยชัดเจนตั้งแต่แรกเห็น',
-    en: 'Truth is never obvious at first glance.',
+    th: 'ความจริงไม่เคยถูกเฉลยก่อนเปิดแฟ้ม',
+    en: 'No classification or truth is revealed before play.',
   },
   {
     code: '02',
-    th: 'ความทรงจำอาจบิดเบือน — และทุกความขัดแย้งมีคำอธิบาย',
+    th: 'ความทรงจำอาจบิดเบือน — และทุกความขัดแย้งมีเหตุผลรองรับ',
     en: 'Memory is unreliable — and every discrepancy has a cause.',
   },
   {
     code: '03',
-    th: 'ความลับไม่เท่ากับความผิด',
-    en: 'A secret does not always mean guilt.',
+    th: 'ความลับส่วนตัวไม่ได้หมายถึงความผิดเสมอไป',
+    en: 'A personal secret does not always mean guilt.',
   },
   {
     code: '04',
-    th: 'ไม่ใช่ทุกเรื่องราวที่ต้องมีฆาตกร',
-    en: 'Not every mystery needs a killer.',
+    th: 'ทุกการตัดสินใจเปลี่ยนชะตากรรมและบทสรุปของเรื่อง',
+    en: 'Every decision reshapes consequences and the final dossier.',
   },
 ];
 
@@ -68,7 +74,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="relative z-10 mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
             <p className="mb-6 inline-flex items-center gap-2 border border-[#A98C57]/35 bg-[#0B0B0D]/75 px-3 py-1 font-archive text-[11px] tracking-[0.22em] text-[#C7AB74] uppercase">
-              <span>ARCHIVE EDITION</span>
+              <span>CLASSIFIED ARCHIVE</span>
               <span className="text-[#8A857C]">·</span>
               <span>{pickText(UI_TEXT.hero.playersBadge, locale)}</span>
             </p>
@@ -89,7 +95,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
             <div className="mt-10 flex flex-wrap items-center gap-4">
               <button
                 type="button"
-                onClick={() => onNavigate('MENU')}
+                onClick={() => {
+                  soundEngine.playDocumentTurn();
+                  onNavigate('MENU');
+                }}
                 className="veil-btn-primary cursor-pointer inline-flex items-center gap-3 px-7 py-3.5 font-archive text-xs font-medium tracking-[0.24em] uppercase"
               >
                 <span>{pickText(UI_TEXT.hero.enterVeil, locale)}</span>
@@ -98,7 +107,10 @@ export const LandingView: React.FC<LandingViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => onNavigate('SCENARIOS')}
+                onClick={() => {
+                  soundEngine.playDocumentTurn();
+                  onNavigate('SCENARIOS');
+                }}
                 className="veil-btn-secondary cursor-pointer inline-flex items-center gap-2.5 px-6 py-3.5 font-archive text-xs tracking-[0.2em] uppercase"
               >
                 <span>{pickText(UI_TEXT.hero.discoverStories, locale)}</span>
@@ -129,7 +141,9 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <div className="mb-10 flex flex-col justify-between gap-4 border-b border-[#A98C57]/20 pb-6 sm:flex-row sm:items-end">
           <div>
             <p className="font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
-              {locale === 'th' ? 'ระบบการเล่นสองรูปแบบที่แยกจากกันอย่างชัดเจน' : 'TWO DISTINCT MULTIPLAYER ARCHITECTURES'}
+              {locale === 'th'
+                ? 'ระบบการเล่นสองรูปแบบที่แยกจากกันอย่างชัดเจน'
+                : 'TWO DISTINCT MULTIPLAYER ARCHITECTURES'}
             </p>
             <h2 className="mt-2 font-editorial text-3xl text-[#E5DEC9] sm:text-4xl">
               {locale === 'th' ? 'เลือกวิธีเปิดม่านความจริง' : 'Choose How You Enter the Silence'}
@@ -146,7 +160,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
                   MODE A · REAL-TIME
                 </span>
                 <span className="font-archive text-[11px] text-[#8A857C]">
-                  DURABLE OBJECTS
+                  ZERO-SPOILER SERVER
                 </span>
               </div>
               <h3 className="mt-4 font-editorial text-2xl text-[#E5DEC9]">
@@ -159,14 +173,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <li className="flex items-center gap-2">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#A98C57]" />
                   {locale === 'th'
-                    ? 'ไม่มี Database ถาวร — ห้องหมดอายุและลบสถานะชั่วคราวอัตโนมัติ'
-                    : 'Zero permanent database — ephemeral room state auto-purges on expiry'}
+                    ? 'Hidden Truth ถูกเก็บไว้เฉพาะบนเซิร์ฟเวอร์ — ไม่ส่งมายังเบราว์เซอร์ก่อนจบเกม'
+                    : 'Hidden Truth stays strictly on the server — never shipped to browsers before game end'}
                 </li>
                 <li className="flex items-center gap-2">
                   <EyeOff className="h-3.5 w-3.5 text-[#A98C57]" />
                   {locale === 'th'
-                    ? 'ข้อมูลลับและความจริงถูกคัดกรองแยกเฉพาะผู้เล่นบนเซิร์ฟเวอร์'
-                    : 'Private memories & Truth are strictly isolated per player on the server'}
+                    ? 'Host ไม่สามารถดูเฉลยหรือแนวคดีล่วงหน้าได้ — เท่าเทียมกับผู้เล่นทุกคน'
+                    : 'Host has zero spoiler privilege — sees the exact same sealed briefing as everyone'}
                 </li>
               </ul>
             </div>
@@ -202,14 +216,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <li className="flex items-center gap-2">
                   <EyeOff className="h-3.5 w-3.5 text-[#A98C57]" />
                   {locale === 'th'
-                    ? 'หน้าจอม่านความเป็นส่วนตัว + นับถอยหลัง + รหัส PIN เสริมต่อผู้เล่น'
+                    ? 'ม่านความเป็นส่วนตัว + นับถอยหลัง + รหัส PIN เสริมต่อผู้เล่น'
                     : 'Dark Privacy Curtain + countdown + optional 4-digit player PIN'}
                 </li>
                 <li className="flex items-center gap-2">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#A98C57]" />
+                  <Shuffle className="h-3.5 w-3.5 text-[#A98C57]" />
                   {locale === 'th'
-                    ? 'บันทึกเกมลงเครื่องอัตโนมัติ ไม่เรียกเซิร์ฟเวอร์ เล่นได้แม้ไม่มีอินเทอร์เน็ต'
-                    : 'Saves locally via IndexedDB/localStorage — plays completely offline'}
+                    ? 'รองรับสุ่มแฟ้มลับและเล่นได้แม้ออฟไลน์ ไม่เก็บเฉลยใน Local Storage'
+                    : 'Supports Blind Random Case & full offline play without storing Truth in Local Storage'}
                 </li>
               </ul>
             </div>
@@ -226,86 +240,99 @@ export const LandingView: React.FC<LandingViewProps> = ({
         </div>
       </section>
 
-      {/* SCENARIO ARCHIVE SHOWCASE */}
+      {/* BLIND CLASSIFIED CASE ARCHIVE PREVIEW */}
       <section className="border-t border-[#A98C57]/20 bg-[#0E0E11] py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
-                {locale === 'th' ? 'คลังแฟ้มคดีเริ่มต้น 5 เรื่อง' : 'LAUNCH CASE ARCHIVE — 5 COMPLETE SCENARIOS'}
+                {locale === 'th'
+                  ? 'คลังแฟ้มเอกสารลับ · ไม่เปิดเผยแนวคดีก่อนเริ่มเล่น'
+                  : 'BLIND CASE ARCHIVE · CLASSIFIED BEFORE PLAY'}
               </p>
               <h2 className="mt-2 font-editorial text-3xl text-[#E5DEC9] sm:text-4xl">
-                {locale === 'th' ? 'ห้าความจริง ห้าความเงียบ' : 'Five Cases. Five Kinds of Silence.'}
+                {locale === 'th' ? 'ห้าแฟ้มปิดผนึก ห้าความเงียบ' : 'Five Sealed Files. Zero Foreknowledge.'}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('SCENARIOS')}
-              className="cursor-pointer font-archive text-xs tracking-[0.2em] text-[#C7AB74] underline-offset-4 hover:underline uppercase"
-            >
-              {locale === 'th' ? 'ดูคลังคดีทั้งหมด →' : 'VIEW FULL ARCHIVE →'}
-            </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onSelectScenario('RANDOM', 'ONLINE')}
+                className="veil-btn-primary cursor-pointer inline-flex items-center gap-2 px-4 py-2 font-archive text-xs tracking-wider uppercase"
+              >
+                <Shuffle className="h-3.5 w-3.5" />
+                <span>{locale === 'th' ? 'สุ่มแฟ้มปริศนา (ออนไลน์)' : 'Blind Random (Online)'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('SCENARIOS')}
+                className="cursor-pointer font-archive text-xs tracking-[0.2em] text-[#C7AB74] underline-offset-4 hover:underline uppercase"
+              >
+                {locale === 'th' ? 'เปิดคลังแฟ้มทั้งหมด →' : 'OPEN FULL ARCHIVE →'}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {BUILTIN_SCENARIOS.map((sc) => (
+            {PUBLIC_CASE_CATALOG.map((item) => (
               <article
-                key={sc.id}
+                key={item.id}
                 className="dossier-sheet group flex flex-col overflow-hidden"
               >
                 <div className="relative h-48 overflow-hidden border-b border-[#A98C57]/20">
                   <img
-                    src={sc.coverArtwork}
-                    alt={t(sc.title, locale)}
+                    src={item.coverArtwork}
+                    alt={t(item.title, locale)}
                     loading="lazy"
                     className="h-full w-full object-cover opacity-80 transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#121115] via-transparent to-transparent" />
                   <div className="absolute left-3 top-3 flex items-center gap-2">
-                    <span className="border border-[#A98C57]/50 bg-[#0B0B0D]/85 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#C7AB74]">
-                      {sc.code}
+                    <span className="border border-[#A98C57]/50 bg-[#0B0B0D]/90 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#C7AB74]">
+                      {item.code}
                     </span>
-                    <span className="border border-[#E5DEC9]/20 bg-[#0B0B0D]/80 px-2 py-0.5 font-archive text-[10px] text-[#CFC5AB]">
-                      {pickText(UI_TEXT.categories[sc.category], locale)}
+                    <span className="inline-flex items-center gap-1 border border-[#8C2733]/80 bg-[#6E1F28]/85 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#E5DEC9]">
+                      <Lock className="h-2.5 w-2.5" />
+                      {item.classification}
                     </span>
                   </div>
                 </div>
 
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="font-editorial text-xl font-medium text-[#E5DEC9]">
-                    {t(sc.title, locale)}
+                    {t(item.title, locale)}
                   </h3>
                   <p className="mt-1 font-archive text-[11px] text-[#A98C57]">
-                    {pickText(UI_TEXT.coopModes[sc.coopMode], locale)} · {sc.totalRounds}{' '}
-                    {locale === 'th' ? 'รอบ' : 'Rounds'} · {sc.cards.length}{' '}
-                    {locale === 'th' ? 'การ์ด' : 'Cards'}
+                    {locale === 'th' ? 'ความยาก:' : 'DIFFICULTY:'}{' '}
+                    {pickText(UI_TEXT.difficulties[item.difficulty], locale)} ·{' '}
+                    {locale === 'th' ? 'ข้อมูลเบื้องหลัง: ปิดผนึก' : 'TRUTH: CLASSIFIED'}
                   </p>
                   <p className="mt-3 flex-1 text-sm leading-relaxed text-[#CFC5AB]/85">
-                    {t(sc.shortDescription, locale)}
+                    {t(item.atmosphericTeaser, locale)}
                   </p>
 
                   <div className="mt-5 flex items-center justify-between border-t border-[#A98C57]/15 pt-4">
                     <span className="inline-flex items-center gap-3 font-archive text-xs text-[#8A857C]">
                       <span className="inline-flex items-center gap-1">
                         <Users className="h-3.5 w-3.5" />
-                        {sc.minPlayers}–{sc.maxPlayers}
+                        {item.minPlayers}–{item.maxPlayers}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />
-                        {sc.estimatedMinutes}m
+                        {item.estimatedMinutes}m
                       </span>
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => onSelectScenario(sc.id, 'LOCAL')}
+                        onClick={() => onSelectScenario(item.id, 'LOCAL')}
                         className="cursor-pointer border border-[#A98C57]/35 px-2.5 py-1 font-archive text-[11px] text-[#CFC5AB] hover:border-[#C7AB74] hover:text-[#E5DEC9]"
                       >
-                        {locale === 'th' ? 'เล่นเครื่องเดียว' : 'Local'}
+                        {locale === 'th' ? 'เครื่องเดียว' : 'Local'}
                       </button>
                       <button
                         type="button"
-                        onClick={() => onSelectScenario(sc.id, 'ONLINE')}
+                        onClick={() => onSelectScenario(item.id, 'ONLINE')}
                         className="cursor-pointer border border-[#8C2733] bg-[#6E1F28]/70 px-2.5 py-1 font-archive text-[11px] text-[#E5DEC9] hover:bg-[#842631]"
                       >
                         {locale === 'th' ? 'ออนไลน์' : 'Online'}

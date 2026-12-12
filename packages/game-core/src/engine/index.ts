@@ -5,4 +5,5 @@ export * from './CardEngine.js';
 export * from './ActionEngine.js';
 export * from './VotingEngine.js';
 export * from './EndingEngine.js';
+export * from './SpoilerAuditor.js';
 export * from './SharedGameRules.js';

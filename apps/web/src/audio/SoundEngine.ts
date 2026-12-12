@@ -1,4 +1,4 @@
-import type { AmbientTrackId } from '@veil/game-core';
+import type { AmbientTrackId } from '@veil/game-core/public';
 
 export interface AudioSettings {
   enabled: boolean;

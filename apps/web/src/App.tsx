@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { Locale } from '@veil/game-core';
+import type { Locale } from '@veil/game-core/public';
 import { TopNav, type AppRoute } from './components/TopNav';
 import { LandingView } from './views/LandingView';
 import { MainMenuView } from './views/MainMenuView';
@@ -24,7 +24,7 @@ import {
 export const App: React.FC = () => {
   const [locale, setLocale] = useState<Locale>('th');
   const [route, setRoute] = useState<AppRoute>('LANDING');
-  const [selectedScenarioId, setSelectedScenarioId] = useState('the-last-night');
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string | 'RANDOM'>('RANDOM');
   const [inviteRoomCode, setInviteRoomCode] = useState<string | undefined>(
     undefined
   );
@@ -110,9 +110,18 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleLaunchScenario = (scenarioId: string, mode: 'ONLINE' | 'LOCAL') => {
+  const handleLaunchScenario = (
+    scenarioId: string | 'RANDOM',
+    mode: 'ONLINE' | 'LOCAL'
+  ) => {
     setSelectedScenarioId(scenarioId);
     setRoute(mode === 'ONLINE' ? 'ONLINE_LOBBY' : 'LOCAL_SETUP');
+  };
+
+  const handleResumeLocal = () => {
+    void localGameController.preloadForResume().then((ok) => {
+      if (ok) setRoute('GAME_LOCAL');
+    });
   };
 
   // Build Local GameRoom props
@@ -199,7 +208,7 @@ export const App: React.FC = () => {
               onlineSnap.lobby || onlineGameController.getStoredCredentials()
             )}
             onNavigate={setRoute}
-            onResumeLocal={() => setRoute('GAME_LOCAL')}
+            onResumeLocal={handleResumeLocal}
             onResumeOnline={() => {
               if (onlineSnap.game) {
                 setRoute('GAME_ONLINE');
@@ -244,7 +253,7 @@ export const App: React.FC = () => {
               if (s?.players[0]) setLocalActivePlayerId(s.players[0].id);
               setRoute('GAME_LOCAL');
             }}
-            onResumeLocalGame={() => setRoute('GAME_LOCAL')}
+            onResumeLocalGame={handleResumeLocal}
           />
         )}
 

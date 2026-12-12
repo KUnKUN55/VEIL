@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   BUILTIN_SCENARIOS,
+  PUBLIC_CASE_CATALOG,
   ScenarioValidator,
   SharedGameRules,
+  SpoilerAuditor,
+  pickRandomEligibleScenario,
   scenarioTheEmptyRoom,
   scenarioTheLastNight,
   scenarioSevenMinutesBeforeDawn,
@@ -354,5 +357,59 @@ describe('Security & Private Data Isolation (projectStateForPlayer)', () => {
     );
     expect(projected.self.id).toBe('lp2');
     expect(projected.truthFile).toBeNull();
+  });
+
+  it('passes Spoiler Audit for all 5 launch cases, public catalog, Host & Guest projections, and blocks spoiler leaks', () => {
+    // 1. All 5 built-in scenarios & public catalog pass Spoiler Audit
+    for (const sc of BUILTIN_SCENARIOS) {
+      const audit = SpoilerAuditor.auditScenario(sc);
+      expect(audit.findings, JSON.stringify(audit.findings, null, 2)).toHaveLength(0);
+      expect(audit.passed).toBe(true);
+    }
+    expect(PUBLIC_CASE_CATALOG).toHaveLength(BUILTIN_SCENARIOS.length);
+    for (const pub of PUBLIC_CASE_CATALOG) {
+      const audit = SpoilerAuditor.auditPublicCase(pub);
+      expect(audit.findings, JSON.stringify(audit.findings, null, 2)).toHaveLength(0);
+      expect(audit.passed).toBe(true);
+    }
+
+    // 2. Host & Guest projected views pass zero-spoiler pre-game/in-game payload audit
+    let state = SharedGameRules.startGame({
+      sessionId: 'host-blind-test',
+      roomCode: 'BLIND1',
+      mode: 'ONLINE',
+      scenario: scenarioTheEmptyRoom,
+      players: [
+        { id: 'host', name: 'HostPlayer', isHost: true },
+        { id: 'guest', name: 'GuestPlayer' },
+      ],
+      seed: 101,
+    });
+    state = SharedGameRules.advancePhase(scenarioTheEmptyRoom, state); // REVELATION
+    const hostView = SharedGameRules.projectStateForPlayer(scenarioTheEmptyRoom, state, 'host');
+    const guestView = SharedGameRules.projectStateForPlayer(scenarioTheEmptyRoom, state, 'guest');
+
+    expect(SpoilerAuditor.auditPreGamePayload(hostView).findings).toHaveLength(0);
+    expect(SpoilerAuditor.auditPreGamePayload(guestView).findings).toHaveLength(0);
+
+    // 3. Rejects spoiler-leaking scenario automatically
+    const leakyScenario = {
+      ...scenarioTheLastNight,
+      id: 'murder-without-killer',
+      shortDescription: {
+        th: 'คดีนี้ไม่มีฆาตกร แต่เกิดจากอุบัติเหตุ',
+        en: 'An accident mystery with no killer.',
+      },
+    };
+    const badValidation = ScenarioValidator.validate(leakyScenario);
+    expect(badValidation.valid).toBe(false);
+    expect(badValidation.issues.some((i) => i.code === 'SPOILER_AUDIT_FAILED')).toBe(true);
+
+    // 4. Random eligible case selection works cleanly for every player count 2..8
+    for (let n = 2; n <= 8; n++) {
+      const picked = pickRandomEligibleScenario(n, n * 17);
+      expect(n).toBeGreaterThanOrEqual(picked.minPlayers);
+      expect(n).toBeLessThanOrEqual(picked.maxPlayers);
+    }
   });
 });

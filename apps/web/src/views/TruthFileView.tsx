@@ -2,9 +2,8 @@ import React, { useEffect } from 'react';
 import {
   t,
   type Locale,
-  type ScenarioDefinition,
   type TruthFileReport,
-} from '@veil/game-core';
+} from '@veil/game-core/public';
 import {
   CheckCircle2,
   XCircle,
@@ -16,10 +15,10 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { soundEngine } from '../audio/SoundEngine';
+import { UI_TEXT, pickText } from '../i18n/translations';
 
 interface TruthFileViewProps {
   locale: Locale;
-  scenario: ScenarioDefinition;
   truthFile: TruthFileReport;
   mode: 'LOCAL' | 'ONLINE';
   isHost: boolean;
@@ -29,7 +28,6 @@ interface TruthFileViewProps {
 
 export const TruthFileView: React.FC<TruthFileViewProps> = ({
   locale,
-  scenario,
   truthFile,
   mode,
   isHost,
@@ -40,7 +38,8 @@ export const TruthFileView: React.FC<TruthFileViewProps> = ({
     soundEngine.playTruthReveal();
   }, []);
 
-  const cardById = (id: string) => scenario.cards.find((c) => c.id === id);
+  const caseInfo = truthFile.caseInfo;
+  const cardById = (id: string) => truthFile.allCards.find((c) => c.id === id);
 
   return (
     <div className="min-h-screen bg-[#0B0B0D] pb-20 text-[#E5DEC9]">
@@ -48,8 +47,8 @@ export const TruthFileView: React.FC<TruthFileViewProps> = ({
       <section className="relative overflow-hidden border-b border-[#A98C57]/35 bg-[#121115]">
         <div className="absolute inset-0 opacity-25">
           <img
-            src={scenario.coverArtwork}
-            alt={t(scenario.title, locale)}
+            src={caseInfo.coverArtwork}
+            alt={t(caseInfo.title, locale)}
             className="h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0B0B0D] via-[#0B0B0D]/80 to-[#0B0B0D]/60" />
@@ -61,7 +60,12 @@ export const TruthFileView: React.FC<TruthFileViewProps> = ({
               DECLASSIFIED // THE TRUTH FILE
             </span>
             <span className="border border-[#A98C57]/40 bg-[#0B0B0D]/80 px-3 py-1 font-archive text-[11px] tracking-widest text-[#C7AB74]">
-              {scenario.code} · {truthFile.ending.type}
+              {caseInfo.code} · {truthFile.ending.type}
+            </span>
+            <span className="border border-[#C7AB74]/60 bg-[#1B1810]/90 px-3 py-1 font-archive text-[11px] tracking-wider text-[#E5DEC9]">
+              {locale === 'th' ? 'ประเภทจริง: ' : 'TRUE CLASSIFICATION: '}
+              {pickText(UI_TEXT.postGameCategories[truthFile.trueCategory], locale)} ·{' '}
+              {pickText(UI_TEXT.postGameCoopModes[truthFile.trueCoopMode], locale)}
             </span>
           </div>
 
@@ -325,11 +329,11 @@ export const TruthFileView: React.FC<TruthFileViewProps> = ({
               {truthFile.discoveredEvidenceIds.length} /{' '}
               {truthFile.discoveredEvidenceIds.length + truthFile.missedEvidenceIds.length} ·{' '}
               {locale === 'th' ? 'เชื่อมโยงสำเร็จ' : 'Verified Links'}:{' '}
-              {truthFile.verifiedConnections.length} / {scenario.truth.hiddenConnections.length}
+              {truthFile.verifiedConnections.length} / {truthFile.allHiddenConnections.length}
             </p>
 
             <div className="mt-4 space-y-2">
-              {scenario.truth.hiddenConnections.map((hc) => {
+              {truthFile.allHiddenConnections.map((hc) => {
                 const found = truthFile.verifiedConnections.some((v) => v.id === hc.id);
                 return (
                   <div

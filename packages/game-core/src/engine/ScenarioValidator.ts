@@ -1,4 +1,5 @@
 import type { ScenarioDefinition } from '../types/index.js';
+import { SpoilerAuditor } from './SpoilerAuditor.js';
 
 export interface ValidationIssue {
   severity: 'ERROR' | 'WARNING';
@@ -210,6 +211,14 @@ export class ScenarioValidator {
         addError('DUPLICATE_ENDING_ID', `Duplicate ending ID: ${ending.id}`);
       }
       endingIds.add(ending.id);
+    }
+
+    // 7. Mandatory Spoiler Audit before publication/import (Section 9)
+    const spoilerAudit = SpoilerAuditor.auditScenario(scenario);
+    if (!spoilerAudit.passed) {
+      for (const f of spoilerAudit.findings) {
+        addError('SPOILER_AUDIT_FAILED', `[${f.field}] ${f.message}`);
+      }
     }
 
     return {

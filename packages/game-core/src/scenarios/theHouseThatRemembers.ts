@@ -8,27 +8,27 @@ import type { ScenarioDefinition } from '../types/index.js';
  */
 export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
   schemaVersion: '1.0',
-  id: 'the-house-that-remembers',
-  code: 'CASE-04',
+  id: 'case-004',
+  code: 'CASE-004',
   title: {
     th: 'บ้านที่ยังคงจดจำ',
     en: 'The House That Remembers',
   },
   subtitle: {
-    th: 'เรือนกระจกก่อนวันรื้อถอน · กล่องความทรงจำปี 2011 · ความจริงที่ทุกคนจำไม่ตรงกัน',
-    en: 'The Glass Conservatory Before Demolition · The 2011 Time Capsule · Eight Conflicting Memories',
+    th: 'เรือนกระจกก่อนวันรื้อถอน · กล่องทองเหลืองปี 2011 · ความทรงจำแปดชุด',
+    en: 'A Conservatory Before Demolition · A 2011 Brass Box · Eight Conflicting Accounts',
   },
   tagline: {
-    th: 'ไม่มีอาชญากรรมเกิดขึ้นในคืนนั้น — แต่ความทรงจำของพวกเรากลับเขียนเรื่องใหม่เพื่อปกป้องหัวใจตัวเอง',
-    en: 'No crime happened that night — yet every one of us rewrote our memory to survive the guilt.',
+    th: 'สิบห้าปีผ่านไป เรือนกระจกยังคงเก็บทุกภาพถ่ายไว้ — แต่หัวใจของแต่ละคนกลับจำไม่ตรงกัน',
+    en: 'Fifteen years later the glass house still keeps its photographs — yet no two hearts remember the same night.',
   },
   shortDescription: {
-    th: 'ก่อนเรือนกระจกเก่าของบ้านพักเยาวชนจะถูกรื้อถอนในวันพรุ่งนี้ กลุ่มอดีตเพื่อนสนิทและผู้ดูแลกลับมาเปิดกล่องความทรงจำที่ฝังไว้เมื่อปี 2011 — แล้วพบว่าทุกคนจำคืนไฟไหม้เรือนกระจกแตกต่างกันไปคนละเรื่อง',
-    en: 'On the eve of demolishing their childhood glass conservatory, former friends and caretakers reunite to unearth a 2011 time capsule — only to discover none of them remember the night of the fire the same way.',
+    th: 'หนึ่งคืนก่อนวันรื้อถอนเรือนกระจกเก่า กล่องทองเหลืองจากสิบห้าปีก่อนถูกขุดขึ้นมา — และความทรงจำของคนแปดคนกลับไม่ตรงกันแม้แต่เรื่องเดียว',
+    en: 'On the eve of tearing down an overgrown glass conservatory, a fifteen-year-old brass capsule is unearthed — and eight witnesses recall that night completely differently.',
   },
   fullBackground: {
-    th: 'ฤดูฝนปี 2011 เกิดเหตุเพลิงไหม้เล็ก ๆ ในเรือนกระจกพฤกษศาสตร์ของบ้านพักเยาวชน ไม่มีผู้เสียชีวิต แต่ความสัมพันธ์ของเพื่อนทั้งกลุ่มแตกสลายไปตั้งแต่วันนั้น ต่างคนต่างเชื่อว่ามีใครบางคนแอบจุดไฟหรือทิ้งเพื่อนไว้ข้างใน สิบห้าปีต่อมา กล่องทองเหลืองที่ฝังไว้ใต้พื้นหินถูกขุดขึ้นมาพร้อมภาพถ่ายซีเปียที่ขัดแย้งกับความทรงจำของทุกคน',
-    en: 'In the rainy season of 2011, a sudden fire swept the youth conservatory. Everyone escaped alive, yet friendships fractured overnight amid quiet blame over who started the spark and who abandoned whom. Fifteen years later, a brass time capsule unearthed beneath mossy flagstones holds sepia prints contradicting everyone’s memory.',
+    th: 'ฤดูฝนปี 2011 เกิดเหตุเพลิงไหม้ภายในเรือนกระจกของบ้านพักเยาวชน แม้ทุกคนรอดชีวิตออกมาได้ แต่มิตรภาพของกลุ่มแตกสลายไปตั้งแต่วันนั้น สิบห้าปีต่อมาก่อนรถรื้อถอนจะมาถึง กล่องทองเหลืองที่ฝังใต้แผ่นหินถูกเปิดออกพร้อมภาพถ่ายซีเปียที่ขัดแย้งกับคำบอกเล่าของทุกคน',
+    en: 'During the 2011 rains, a fire swept the old youth conservatory. Everyone survived, yet friendships dissolved overnight in quiet estrangement. Fifteen years later, the unearthed brass capsule reveals sepia prints that contradict every memory in the room.',
   },
   category: 'MEMORY_FRAGMENTATION',
   secondaryCategories: ['PSYCHOLOGICAL_MYSTERY', 'TRAGIC_MYSTERY'],
@@ -38,16 +38,16 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
   maxPlayers: 8,
   estimatedMinutes: 30,
   totalRounds: 4,
-  coverArtwork: '/artwork/scenario-house-remembers.jpg',
+  coverArtwork: '/artwork/case-004.jpg',
   ambientTrack: 'glass-conservatory',
   contentWarnings: [
     {
-      th: 'ความทรงจำที่บิดเบือนจากความรู้สึกผิด ความสัมพันธ์ในวัยเยาว์ และการสูญเสียความผูกพัน',
-      en: 'Trauma-altered memories, childhood grief, and emotional estrangement',
+      th: 'ความทรงจำที่คลาดเคลื่อน ความสัมพันธ์ในอดีต และความรู้สึกผิดในใจ',
+      en: 'Altered memories, estranged friendships, and emotional conflict',
     },
   ],
   truth: {
-    scenarioId: 'the-house-that-remembers',
+    scenarioId: 'case-004',
     mainIncident: {
       th: 'ไม่มีการลอบวางเพลิงและไม่มีใครทรยศใคร ไฟปี 2011 เกิดจากสายไฟเครื่องทำความร้อนเพาะพันธุ์กล้วยไม้ลัดวงจรหลังน้ำฝนรั่ว และเพื่อนที่ทุกคนคิดว่า "วิ่งหนีทิ้งกัน" แท้จริงแล้ววิ่งกลับเข้าไปคว้าสมุดภาพความทรงจำออกมาจนควันลวกมือ',
       en: 'There was neither arson nor betrayal. The 2011 fire sparked from rainwater dripping onto an old orchid-incubator wire, and the friend everyone believed fled first actually ran back inside to rescue the group’s portrait album.',
@@ -834,14 +834,14 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
   cards: [
     {
       id: 'hr-evt-1',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVENT',
       title: { th: 'กล่องทองเหลืองที่ถูกขุดขึ้นก่อนวันรื้อถอน', en: 'The Brass Time Capsule Unearthed' },
       description: {
         th: 'ฝนพรำลงบนหลังคากระจกเก่า เมษาเปิดกล่องทองเหลืองปี 2011 บนโต๊ะหิน ภาพถ่ายซีเปียที่มุมไหม้เกรียมและสมุดผูกริบบิ้นสีเลือดหมูเผยให้เห็นความทรงจำที่แต่ละคนจำไม่ตรงกันเลย',
         en: 'Drizzle taps the cracked glass roof as Mesa opens the 2011 brass box. Inside lie scorched sepia prints and a burgundy-ribbon journal contradicting everyone’s memory of the fire.',
       },
-      artwork: '/artwork/scenario-house-remembers.jpg',
+      artwork: '/artwork/case-004.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 1,
       archiveCode: 'EVT-01',
@@ -851,7 +851,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-ev-photo',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVIDENCE',
       title: { th: 'ภาพถ่ายซีเปียขอบไหม้และสมุดผูกริบบิ้น', en: 'Scorched Sepia Print & Ribbon Journal' },
       description: {
@@ -868,7 +868,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-ev-wiring',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVIDENCE',
       title: { th: 'ใบเตือนช่างไฟฟ้าปี 2011 — แผงไฟตู้กล้วยไม้รั่ว', en: '2011 Electrician Warning — Leaking Orchid Circuit' },
       description: {
@@ -885,7 +885,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-ev-candle',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVIDENCE',
       title: { th: 'แท่งเทียนวันเกิดที่ยังไม่ละลายใต้รางระบายน้ำ', en: 'Unmelted Birthday Candle in Floor Drain' },
       description: {
@@ -902,7 +902,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-ev-hinge',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVIDENCE',
       title: { th: 'กลอนประตูเหล็กขึ้นสนิมและรอยพลั่วข้างหน้าต่าง', en: 'Heat-Warped Door Latch & Spade Marks' },
       description: {
@@ -919,7 +919,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-ev-firstaid',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVIDENCE',
       title: { th: 'สมุดปฐมพยาบาลคืนไฟไหม้ (20:30 น.)', en: '2011 First-Aid Notebook (20:30)' },
       description: {
@@ -936,7 +936,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-evt-2',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVENT',
       title: { th: 'พายุฝนหวนคืนเหมือนคืนปี 2011', en: 'Rain Returns Just Like 2011' },
       description: {
@@ -953,7 +953,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-crisis-3',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'CRISIS',
       title: { th: 'เสียงกระทบกระทั่งของอดีต — เวลาที่บีบคั้นก่อนรถรื้อถอนมาถึง', en: 'Collision of Memories — Shortened Dawn Clock' },
       description: {
@@ -970,14 +970,14 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-evt-4',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'EVENT',
       title: { th: 'เช้าวันรื้อถอน — สิ่งที่จะพาออกไปจากบ้านหลังนี้', en: 'Morning of Demolition — What We Carry Out' },
       description: {
         th: 'แสงเช้าส่องผ่านกระจกเปียกฝน รถรื้อถอนกำลังเดินทางมา ทุกคนต้องสรุปความจริงร่วมกันว่าเกิดอะไรขึ้นในปี 2011',
         en: 'Daylight breaks over wet iron arches. Before demolition begins, agree on the true story of the 2011 night.',
       },
-      artwork: '/artwork/scenario-house-remembers.jpg',
+      artwork: '/artwork/case-004.jpg',
       visibility: 'PUBLIC',
       roundAvailability: 4,
       archiveCode: 'EVT-04',
@@ -987,7 +987,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     // Private Memories & Messages
     {
       id: 'hr-mem-rin',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MEMORY',
       memorySubtype: 'FALSE',
       title: { th: 'ความทรงจำ: เทียนที่หลุดมือและเปลวไฟสีส้ม', en: 'Memory: The Dropped Candle & Orange Flash' },
@@ -1006,7 +1006,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-mem-fasai',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: ประตูเหล็กที่ปิดตายและเงาที่วิ่งห่างออกไป', en: 'Memory: Jammed Door & Retreating Shadow' },
@@ -1025,7 +1025,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-mem-pleng',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MEMORY',
       memorySubtype: 'DISTORTED',
       title: { th: 'ความทรงจำ: เมษาถือกล่องวิ่งหนีออกมาก่อนใคร', en: 'Memory: Mesa Running Out First With a Box' },
@@ -1044,7 +1044,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-mem-mesa',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: วิ่งย้อนกลับเข้าไปเวลา 20:15 น.', en: 'Memory: Dashing Back Inside at 20:15' },
@@ -1063,7 +1063,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-mem-tonkla',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MEMORY',
       memorySubtype: 'TRUE',
       title: { th: 'ความทรงจำ: พลั่วเหล็กและกระจกบานข้าง', en: 'Memory: The Garden Spade & Side Pane' },
@@ -1082,7 +1082,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-msg-caretaker',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'โน้ตในตู้เครื่องมือครูนที', en: 'Caretaker Natee’s Drawer Note' },
@@ -1100,7 +1100,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-msg-krit',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'ฟิล์มเฟรมที่ 7 — รอยน้ำบนผนังปลั๊กไฟ', en: 'Film Frame #7 — Rain Streak Into Outlet' },
@@ -1118,7 +1118,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-msg-pin',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MESSAGE',
       messageSubtype: 'PRIVATE',
       title: { th: 'บันทึกทำแผลคืนปี 2011', en: 'First-Aid Record From 2011' },
@@ -1136,7 +1136,7 @@ export const scenarioTheHouseThatRemembers: ScenarioDefinition = {
     },
     {
       id: 'hr-msg-capsule-note',
-      scenarioId: 'the-house-that-remembers',
+      scenarioId: 'case-004',
       type: 'MESSAGE',
       messageSubtype: 'LAST_MESSAGE',
       title: { th: 'กระดาษคำสัญญาใต้ก้นกล่องทองเหลือง', en: 'The Promise Folded at the Bottom of the Box' },

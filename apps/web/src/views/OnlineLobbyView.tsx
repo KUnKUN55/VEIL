@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
-  getAllScenarios,
+  PUBLIC_CASE_CATALOG,
   t,
   type Locale,
-} from '@veil/game-core';
+  type PublicCaseSummary,
+} from '@veil/game-core/public';
 import {
   Copy,
   Check,
@@ -14,16 +15,21 @@ import {
   LogOut,
   ShieldAlert,
   Users,
+  Lock,
+  Shuffle,
+  FolderOpen,
 } from 'lucide-react';
 import {
   onlineGameController,
+  type CaseSelectionMode,
   type OnlineControllerSnapshot,
 } from '../controllers/OnlineGameController';
 import { UI_TEXT, pickText } from '../i18n/translations';
+import { soundEngine } from '../audio/SoundEngine';
 
 interface OnlineLobbyViewProps {
   locale: Locale;
-  initialScenarioId: string;
+  initialScenarioId: string | 'RANDOM';
   initialRoomCode?: string;
   onlineSnap: OnlineControllerSnapshot;
 }
@@ -34,14 +40,25 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
   initialRoomCode,
   onlineSnap,
 }) => {
-  const scenarios = getAllScenarios();
+  const [cases, setCases] = useState<PublicCaseSummary[]>(PUBLIC_CASE_CATALOG);
   const [hostName, setHostName] = useState('');
   const [joinName, setJoinName] = useState('');
   const [joinCode, setJoinCode] = useState(initialRoomCode ?? '');
-  const [createScenarioId, setCreateScenarioId] = useState(initialScenarioId);
+  const [createMode, setCreateMode] = useState<CaseSelectionMode>(
+    initialScenarioId === 'RANDOM' ? 'RANDOM' : 'MANUAL'
+  );
+  const [createCaseId, setCreateCaseId] = useState(
+    initialScenarioId === 'RANDOM' ? 'case-001' : initialScenarioId
+  );
   const [submitting, setSubmitting] = useState(false);
   const [localErr, setLocalErr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    void onlineGameController.fetchPublicCases().then((fetched) => {
+      if (fetched.length > 0) setCases(fetched);
+    });
+  }, []);
 
   useEffect(() => {
     if (initialRoomCode) setJoinCode(initialRoomCode);
@@ -52,9 +69,11 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
     setLocalErr(null);
     setSubmitting(true);
     try {
+      soundEngine.playDocumentTurn();
       await onlineGameController.createRoom({
         hostName: hostName.trim() || (locale === 'th' ? 'เจ้าบ้าน' : 'Host'),
-        scenarioId: createScenarioId,
+        selectionMode: createMode,
+        scenarioId: createMode === 'RANDOM' ? null : createCaseId,
         locale,
       });
     } catch (err) {
@@ -70,6 +89,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
     setLocalErr(null);
     setSubmitting(true);
     try {
+      soundEngine.playDocumentTurn();
       await onlineGameController.joinRoom({
         roomCode: joinCode.trim().toUpperCase(),
         playerName: joinName.trim() || (locale === 'th' ? 'ผู้สืบสวน' : 'Investigator'),
@@ -84,8 +104,10 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
   const lobby = onlineSnap.lobby;
   const selfPlayer = lobby?.players.find((p) => p.id === onlineSnap.selfPlayerId);
   const isHost = Boolean(selfPlayer?.isHost);
-  const activeScenario =
-    scenarios.find((s) => s.id === lobby?.scenarioId) ?? scenarios[0]!;
+  const selectedCase =
+    lobby?.selectedCase ??
+    (lobby?.scenarioId ? cases.find((c) => c.id === lobby.scenarioId) ?? null : null);
+
   const inviteUrl =
     lobby && typeof window !== 'undefined'
       ? `${window.location.origin}/?room=${lobby.roomCode}`
@@ -98,16 +120,18 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      // ignore clipboard restriction
+      // ignore
     }
   };
 
   // IN-LOBBY VIEW
   if (lobby) {
+    const minP = selectedCase?.minPlayers ?? 2;
+    const maxP = selectedCase?.maxPlayers ?? 8;
     const canStart =
       isHost &&
-      lobby.players.length >= activeScenario.minPlayers &&
-      lobby.players.length <= activeScenario.maxPlayers &&
+      lobby.players.length >= minP &&
+      lobby.players.length <= maxP &&
       lobby.players.every((p) => p.isHost || p.isReady);
 
     const hostOffline = lobby.players.some((p) => p.isHost && !p.isConnected);
@@ -128,6 +152,9 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
               {onlineSnap.latencyMs !== null && (
                 <span className="text-[#8A857C]">{onlineSnap.latencyMs}ms</span>
               )}
+              <span className="border border-[#942A36] bg-[#6E1F28]/80 px-2 py-0.5 text-[10px] tracking-widest text-[#E5DEC9]">
+                BLIND ARCHIVE
+              </span>
             </div>
             <h1 className="mt-2 font-editorial text-3xl text-[#E5DEC9]">
               {locale === 'th' ? 'ห้องเตรียมการสืบสวนออนไลน์' : 'Online Investigation Lobby'}
@@ -192,7 +219,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                 {locale === 'th' ? 'ผู้ร่วมสืบสวน' : 'INVESTIGATORS'} ({lobby.players.length}/8)
               </h2>
               <span className="font-archive text-[11px] text-[#8A857C]">
-                {locale === 'th' ? 'ต้องการ 2–8 คน' : '2–8 Players'}
+                {locale === 'th' ? `รองรับ ${minP}–${maxP} คน` : `${minP}–${maxP} Players`}
               </span>
             </div>
 
@@ -217,10 +244,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                       )}
                     </span>
                     {p.isHost && (
-                      <Crown
-                        className="h-3.5 w-3.5 text-[#C7AB74]"
-                        aria-label="Host"
-                      />
+                      <Crown className="h-3.5 w-3.5 text-[#C7AB74]" aria-label="Host" />
                     )}
                   </div>
 
@@ -243,7 +267,13 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
               ))}
             </ul>
 
-            <div className="mt-6 space-y-3 border-t border-[#A98C57]/20 pt-4">
+            <p className="mt-4 border border-[#A98C57]/15 bg-[#0E0D11] p-3 text-[11px] leading-relaxed text-[#8A857C]">
+              {locale === 'th'
+                ? 'สิทธิ์ของ Host ใช้เพื่อจัดการห้องเท่านั้น — Host ไม่มีสิทธิ์ดูความจริงเบื้องหลัง บทบาทลับ หรือเฉลยล่วงหน้า'
+                : 'Host controls room flow only — Host has zero access to Hidden Truth, other roles, or endings.'}
+            </p>
+
+            <div className="mt-5 space-y-3 border-t border-[#A98C57]/20 pt-4">
               {!isHost && selfPlayer && (
                 <button
                   type="button"
@@ -268,7 +298,9 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                   onClick={() => onlineGameController.claimHostIfOffline()}
                   className="veil-btn-secondary w-full cursor-pointer py-2 font-archive text-xs uppercase"
                 >
-                  {locale === 'th' ? 'ขอรับสิทธิ์ Host (Host เดิมหลุดการเชื่อมต่อ)' : 'Claim Host (Host Offline)'}
+                  {locale === 'th'
+                    ? 'ขอรับสิทธิ์ Host (Host เดิมหลุดการเชื่อมต่อ)'
+                    : 'Claim Host (Host Offline)'}
                 </button>
               )}
 
@@ -281,69 +313,143 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
                 >
                   <Play className="h-4 w-4" />
                   <span>
-                    {lobby.players.length < 2
+                    {lobby.players.length < minP
                       ? locale === 'th'
-                        ? 'รอผู้เล่นอย่างน้อย 2 คน'
-                        : 'Waiting for 2+ Players'
+                        ? `รอผู้เล่นอย่างน้อย ${minP} คน`
+                        : `Waiting for ${minP}+ Players`
                       : !canStart
                         ? locale === 'th'
                           ? 'รอทุกคนกดพร้อม'
                           : 'Waiting for Everyone Ready'
                         : locale === 'th'
-                          ? 'เริ่มเปิดแฟ้มคดี'
-                          : 'START INVESTIGATION'}
+                          ? 'เริ่มเปิดแฟ้มปริศนา'
+                          : 'UNSEAL FILE & START'}
                   </span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Scenario & Room Settings */}
+          {/* Blind Case Selection & Settings */}
           <div className="dossier-sheet p-6 lg:col-span-7">
-            <h2 className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
-              {locale === 'th' ? 'แฟ้มคดีที่เลือก' : 'SELECTED CASE SCENARIO'}
-            </h2>
-
-            <div className="mt-4 overflow-hidden border border-[#A98C57]/25 bg-[#0E0D11]">
-              <div className="relative h-44">
-                <img
-                  src={activeScenario.coverArtwork}
-                  alt={t(activeScenario.title, locale)}
-                  className="h-full w-full object-cover opacity-80"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0E0D11] via-transparent to-transparent" />
-                <div className="absolute bottom-3 left-4 right-4">
-                  <span className="font-archive text-[11px] text-[#C7AB74]">
-                    {activeScenario.code} · {pickText(UI_TEXT.categories[activeScenario.category], locale)}
-                  </span>
-                  <h3 className="font-editorial text-2xl text-[#E5DEC9]">
-                    {t(activeScenario.title, locale)}
-                  </h3>
-                </div>
-              </div>
-              <p className="p-4 text-sm leading-relaxed text-[#CFC5AB]">
-                {t(activeScenario.shortDescription, locale)}
-              </p>
+            <div className="flex items-center justify-between">
+              <h2 className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
+                {locale === 'th' ? 'แฟ้มปริศนาที่เลือก' : 'SELECTED CLASSIFIED FILE'}
+              </h2>
+              <span className="inline-flex items-center gap-1 border border-[#942A36] bg-[#6E1F28]/80 px-2 py-0.5 font-archive text-[10px] tracking-widest text-[#E5DEC9]">
+                <Lock className="h-2.5 w-2.5" />
+                CLASSIFIED
+              </span>
             </div>
+
+            {lobby.selectionMode === 'RANDOM' || !selectedCase ? (
+              <div className="mt-4 border border-[#8C2733]/60 bg-[#150F12] p-6 text-center">
+                <Shuffle className="mx-auto h-9 w-9 text-[#C7AB74]" />
+                <p className="mt-3 font-archive text-xs tracking-[0.25em] text-[#C7AB74] uppercase">
+                  CASE-??? // BLIND RANDOM DRAW
+                </p>
+                <h3 className="mt-2 font-editorial text-2xl text-[#E5DEC9]">
+                  {locale === 'th'
+                    ? 'แฟ้มลับถูกปิดผนึกแบบสุ่ม'
+                    : 'Sealed Random Classified File'}
+                </h3>
+                <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#CFC5AB]/85">
+                  {locale === 'th'
+                    ? 'เซิร์ฟเวอร์จะสุ่มเลือกแฟ้มที่รองรับจำนวนผู้เล่นในห้องเมื่อกดเริ่มเกม ไม่มีใคร (รวมถึง Host) ทราบว่าเป็นเรื่องใดหรือแนวใดล่วงหน้า'
+                    : 'The server will cryptographically draw an eligible case only upon starting. Nobody — not even the Host — knows which file opens beforehand.'}
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 overflow-hidden border border-[#A98C57]/25 bg-[#0E0D11]">
+                <div className="relative h-44">
+                  <img
+                    src={selectedCase.coverArtwork}
+                    alt={t(selectedCase.title, locale)}
+                    className="h-full w-full object-cover opacity-80"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0E0D11] via-transparent to-transparent" />
+                  <div className="absolute bottom-3 left-4 right-4">
+                    <span className="font-archive text-[11px] text-[#C7AB74]">
+                      {selectedCase.code} ·{' '}
+                      {pickText(UI_TEXT.difficulties[selectedCase.difficulty], locale)} ·{' '}
+                      ~{selectedCase.estimatedMinutes}m
+                    </span>
+                    <h3 className="font-editorial text-2xl text-[#E5DEC9]">
+                      {t(selectedCase.title, locale)}
+                    </h3>
+                  </div>
+                </div>
+                <p className="p-4 text-sm leading-relaxed text-[#CFC5AB]">
+                  {t(selectedCase.atmosphericTeaser, locale)}
+                </p>
+              </div>
+            )}
 
             {isHost && (
               <div className="mt-5 space-y-4">
                 <div>
                   <label className="block font-archive text-xs text-[#8A857C] uppercase">
-                    {locale === 'th' ? 'เปลี่ยนแฟ้มคดี (เฉพาะ Host)' : 'Change Scenario (Host Only)'}
+                    {locale === 'th' ? 'รูปแบบการเลือกแฟ้ม (เฉพาะ Host)' : 'Case Selection Mode (Host)'}
                   </label>
-                  <select
-                    value={lobby.scenarioId}
-                    onChange={(e) => onlineGameController.selectScenario(e.target.value)}
-                    className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
-                  >
-                    {scenarios.map((sc) => (
-                      <option key={sc.id} value={sc.id}>
-                        {sc.code} — {t(sc.title, locale)} ({pickText(UI_TEXT.categories[sc.category], locale)})
-                      </option>
-                    ))}
-                  </select>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playDocumentTurn();
+                        onlineGameController.selectScenario(
+                          'MANUAL',
+                          selectedCase?.id ?? 'case-001'
+                        );
+                      }}
+                      className={`cursor-pointer inline-flex items-center justify-center gap-2 border py-2.5 font-archive text-xs uppercase ${
+                        lobby.selectionMode === 'MANUAL'
+                          ? 'border-[#C7AB74] bg-[#6E1F28]/60 text-[#E5DEC9]'
+                          : 'border-[#A98C57]/25 bg-[#111014] text-[#8A857C]'
+                      }`}
+                    >
+                      <FolderOpen className="h-3.5 w-3.5" />
+                      <span>{locale === 'th' ? 'เลือกแฟ้มเอง (Manual)' : 'Manual Selection'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playDocumentTurn();
+                        onlineGameController.selectScenario('RANDOM', null);
+                      }}
+                      className={`cursor-pointer inline-flex items-center justify-center gap-2 border py-2.5 font-archive text-xs uppercase ${
+                        lobby.selectionMode === 'RANDOM'
+                          ? 'border-[#C7AB74] bg-[#6E1F28]/60 text-[#E5DEC9]'
+                          : 'border-[#A98C57]/25 bg-[#111014] text-[#8A857C]'
+                      }`}
+                    >
+                      <Shuffle className="h-3.5 w-3.5" />
+                      <span>{locale === 'th' ? 'สุ่มแฟ้มลับ (Random)' : 'Blind Random'}</span>
+                    </button>
+                  </div>
                 </div>
+
+                {lobby.selectionMode === 'MANUAL' && (
+                  <div>
+                    <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                      {locale === 'th' ? 'เลือกแฟ้มจากคลัง (ปกปิดแนวเรื่อง)' : 'Choose Blind Case File'}
+                    </label>
+                    <select
+                      value={lobby.scenarioId ?? 'case-001'}
+                      onChange={(e) => {
+                        soundEngine.playDocumentTurn();
+                        onlineGameController.selectScenario('MANUAL', e.target.value);
+                      }}
+                      className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+                    >
+                      {cases.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.code} — {t(item.title, locale)} ({item.minPlayers}–{item.maxPlayers}{' '}
+                          {locale === 'th' ? 'คน' : 'P'} · ~{item.estimatedMinutes}m · CLASSIFIED)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label className="block font-archive text-xs text-[#8A857C] uppercase">
@@ -387,15 +493,15 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6">
       <div className="mb-8 border-b border-[#A98C57]/25 pb-6">
         <p className="font-archive text-xs tracking-[0.25em] text-[#A98C57] uppercase">
-          MODE A · ONLINE MULTIPLAYER
+          MODE A · ONLINE MULTIPLAYER (ZERO-SPOILER SERVER)
         </p>
         <h1 className="mt-2 font-editorial text-3xl text-[#E5DEC9] sm:text-4xl">
           {locale === 'th' ? 'ห้องสืบสวนออนไลน์แบบ Real-time' : 'Real-Time Online Rooms'}
         </h1>
         <p className="mt-2 text-sm text-[#CFC5AB]/80">
           {locale === 'th'
-            ? 'สร้างห้องชั่วคราวบน Cloudflare Durable Objects โดยไม่ต้องสมัครสมาชิกหรือเก็บฐานข้อมูลถาวร รองรับการรีเฟรชหน้าแล้วกลับเข้าห้องเดิมอัตโนมัติ'
-            : 'Ephemeral rooms coordinated via Cloudflare Durable Objects — zero accounts, zero permanent database, automatic refresh reconnection.'}
+            ? 'สร้างห้องชั่วคราวบน Cloudflare Durable Objects — ข้อมูลความจริงถูกปิดผนึกบนเซิร์ฟเวอร์ ไม่ส่งมายังเบราว์เซอร์ก่อนจบเกมแม้เปิด Developer Tools'
+            : 'Ephemeral Cloudflare Durable Object rooms — Hidden Truth stays strictly server-side and never reaches the browser until THE TRUTH FILE.'}
         </p>
       </div>
 
@@ -434,20 +540,54 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
 
             <div>
               <label className="block font-archive text-xs text-[#8A857C] uppercase">
-                {locale === 'th' ? 'เลือกแฟ้มคดีเริ่มต้น' : 'Initial Case Scenario'}
+                {locale === 'th' ? 'วิธีเลือกแฟ้มคดี' : 'Case Selection Mode'}
               </label>
-              <select
-                value={createScenarioId}
-                onChange={(e) => setCreateScenarioId(e.target.value)}
-                className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
-              >
-                {scenarios.map((sc) => (
-                  <option key={sc.id} value={sc.id}>
-                    {sc.code} — {t(sc.title, locale)}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCreateMode('RANDOM')}
+                  className={`cursor-pointer inline-flex items-center justify-center gap-1.5 border py-2 font-archive text-xs uppercase ${
+                    createMode === 'RANDOM'
+                      ? 'border-[#C7AB74] bg-[#6E1F28]/65 text-[#E5DEC9]'
+                      : 'border-[#A98C57]/25 bg-[#0B0B0D] text-[#8A857C]'
+                  }`}
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  <span>{locale === 'th' ? 'สุ่มแฟ้มลับ' : 'Blind Random'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCreateMode('MANUAL')}
+                  className={`cursor-pointer inline-flex items-center justify-center gap-1.5 border py-2 font-archive text-xs uppercase ${
+                    createMode === 'MANUAL'
+                      ? 'border-[#C7AB74] bg-[#6E1F28]/65 text-[#E5DEC9]'
+                      : 'border-[#A98C57]/25 bg-[#0B0B0D] text-[#8A857C]'
+                  }`}
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  <span>{locale === 'th' ? 'เลือกแฟ้มเอง' : 'Manual Pick'}</span>
+                </button>
+              </div>
             </div>
+
+            {createMode === 'MANUAL' && (
+              <div>
+                <label className="block font-archive text-xs text-[#8A857C] uppercase">
+                  {locale === 'th' ? 'เลือกแฟ้มคดี (ปกปิดแนวเรื่อง)' : 'Select Classified File'}
+                </label>
+                <select
+                  value={createCaseId}
+                  onChange={(e) => setCreateCaseId(e.target.value)}
+                  className="mt-1.5 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+                >
+                  {cases.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.code} — {t(item.title, locale)} (CLASSIFIED)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <button
