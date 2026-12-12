@@ -27,6 +27,9 @@ import {
   Lock,
   CheckCircle2,
   Home,
+  Compass,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { ArchivalCard } from '../components/ArchivalCard';
 import { PrivacyCurtainModal } from '../components/PrivacyCurtainModal';
@@ -226,6 +229,9 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
 
   // Track pending online evidence link submission to give verified vs hypothesis feedback
   const pendingOnlineLinkCountRef = useRef<number | null>(null);
+
+  // Collapsible in-game Phase Field Guide (expanded by default so new players always know what to do)
+  const [showPhaseGuide, setShowPhaseGuide] = useState(true);
 
   // Sync scenario ambient audio when audio is enabled
   useEffect(() => {
@@ -570,6 +576,232 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
           locale
         )
       : null;
+  const verifiedLinksCount = view.evidenceLinks.filter(
+    (l) => l.verifiedConnectionId
+  ).length;
+  const isFinalRound = view.currentRound >= view.totalRounds;
+  const isFacilitator = mode === 'LOCAL' || view.self.isHost;
+
+  const openWorkspaceTab = (tabId: WorkspaceTab) => {
+    if (
+      mode === 'LOCAL' &&
+      (tabId === 'DOSSIER' ||
+        (tabId === 'ACTION_VOTE' &&
+          (view.phase === 'ACTION' || view.phase === 'VOTING'))) &&
+      !isLocalPrivateUnlocked
+    ) {
+      requestLocalUnlock(view.self.id, tabId);
+      return;
+    }
+    setActiveTab(tabId);
+  };
+
+  type PhaseGuideData = {
+    headline: string;
+    tips: string[];
+    quickLinks: { tab: WorkspaceTab; label: string }[];
+  };
+
+  const phaseGuide: PhaseGuideData = (() => {
+    const isTh = locale === 'th';
+    const r = view.currentRound;
+    switch (view.phase) {
+      case 'INCIDENT':
+        return {
+          headline: isTh
+            ? r === 1
+              ? 'เฟส 1: อ่านเหตุการณ์เปิดคดีร่วมกันทั้งวง'
+              : `เฟส 1: อ่านเหตุการณ์ใหม่ประจำรอบที่ ${r}`
+            : r === 1
+              ? 'Phase 1: Read the Opening Incident Together'
+              : `Phase 1: Read Round ${r}’s New Incident`,
+          tips: isTh
+            ? [
+                'อ่านกล่องเรื่องราวและดูการ์ดเหตุการณ์/หลักฐานใหม่บน "โต๊ะเหตุการณ์" ด้านล่างนี้พร้อมกัน (ลองสังเกตเวลาและวัตถุสำคัญ)',
+                r === 1
+                  ? 'ยังไม่ต้องรีบสรุปว่าใครผิด — เฟสถัดไปทุกคนจะได้เปิดอ่านบทบาท ความลับ และความทรงจำส่วนตัว'
+                  : 'ลองสังเกตว่าเบาะแสใหม่รอบนี้ขัดแย้งหรือสนับสนุนสิ่งที่คุยกันไว้ในรอบก่อนหรือไม่',
+                isFacilitator
+                  ? 'เมื่อทุกคนอ่านเข้าใจแล้ว กดปุ่ม "เข้าสู่เฟสถัดไป" เพื่อแจกข้อมูลส่วนตัว'
+                  : 'เมื่ออ่านครบแล้ว แจ้งเพื่อนหรือรอ Host กดเข้าสู่เฟสถัดไป',
+              ]
+            : [
+                'Read the round intro and newly revealed public cards on the Table together.',
+                r === 1
+                  ? 'No rush to judge yet — everyone unlocks their private character & memories in the next phase.'
+                  : 'Check whether this new incident confirms or contradicts earlier testimonies.',
+                isFacilitator
+                  ? 'When everyone is ready, click "Next Phase" to deal private revelations.'
+                  : 'Once caught up, wait for the Host to advance to Phase 2.',
+              ],
+          quickLinks:
+            activeTab !== 'TABLE'
+              ? [{ tab: 'TABLE', label: isTh ? 'ไปโต๊ะเหตุการณ์' : 'Open Table' }]
+              : [],
+        };
+
+      case 'REVELATION':
+        return {
+          headline: isTh
+            ? r === 1
+              ? 'เฟส 2: ทำความรู้จักตัวละคร ความลับ และความทรงจำส่วนตัว'
+              : `เฟส 2: ตรวจดูความทรงจำและข้อความลับใหม่รอบที่ ${r}`
+            : r === 1
+              ? 'Phase 2: Meet Your Character, Secret & Memories'
+              : `Phase 2: Inspect Round ${r} Private Memories`,
+          tips: isTh
+            ? [
+                r === 1
+                  ? 'เปิดแท็บ "แฟ้มส่วนตัว" เพื่อทำความรู้จักตัวละครของคุณ อ่านความลับ เป้าหมายส่วนตัว และการ์ดความทรงจำลับ'
+                  : 'เปิดแท็บ "แฟ้มส่วนตัว" เพื่ออ่านการ์ดความทรงจำหรือข้อความลับใบใหม่ที่ได้รับในรอบนี้',
+                mode === 'LOCAL'
+                  ? 'โหมดเครื่องเดียว: ผลัดกันกดชื่อตัวเองที่แถบ "ส่งเครื่อง" ด้านบน → อ่านจบกด "ซ่อนข้อมูลลับ" แล้วส่งเครื่องให้เพื่อนคนถัดไป'
+                  : 'ข้อมูลในแฟ้มนี้เห็นแค่คุณคนเดียว — จำไว้ว่า "ความลับส่วนตัวไม่ได้แปลว่าคุณเป็นคนร้ายเสมอไป"',
+                isFacilitator
+                  ? 'เมื่อทุกคนอ่านแฟ้มส่วนตัวครบแล้ว กด "เข้าสู่เฟสถัดไป" เพื่อเริ่มพูดคุยสืบสวน'
+                  : 'อ่านจบแล้วเตรียมแนะนำตัวและแลกเปลี่ยนเบาะแสกับเพื่อนในเฟส 3',
+              ]
+            : [
+                r === 1
+                  ? 'Open "Dossier" to learn who you play, your personal secret, your objective, and your private memories.'
+                  : 'Open "Dossier" to read new private Memory or Message cards delivered this round.',
+                mode === 'LOCAL'
+                  ? 'Local Pass & Play: take turns tapping your name in the Seat bar above, then tap "Hide & Pass" before handing off.'
+                  : 'Only you can see your Dossier — remember that holding a secret does not mean you are guilty.',
+                isFacilitator
+                  ? 'Once everyone has read their dossier, click "Next Phase" to open Investigation.'
+                  : 'Get ready to introduce yourself and compare notes in Phase 3.',
+              ],
+          quickLinks:
+            activeTab !== 'DOSSIER' || !isLocalPrivateUnlocked
+              ? [{ tab: 'DOSSIER', label: isTh ? 'เปิดแฟ้มส่วนตัว' : 'Open Dossier' }]
+              : [],
+        };
+
+      case 'INVESTIGATION':
+        return {
+          headline: isTh
+            ? r === 1
+              ? 'เฟส 3: ทำความรู้จักเพื่อนในวง พูดคุยเทียบความทรงจำ และลองเชื่อมหลักฐาน'
+              : 'เฟส 3: สนทนาซักถาม จับพิรุธเวลา และจับคู่หลักฐานบนกระดาน'
+            : r === 1
+              ? 'Phase 3: Introduce Yourselves, Talk & Compare Memories'
+              : 'Phase 3: Cross-Examine, Pin Timestamps & Link Clues',
+          tips: isTh
+            ? [
+                r === 1
+                  ? 'เริ่มจากทำความรู้จักกันตามบทบาท: คุณเป็นใคร อยู่ตรงไหนตอนเกิดเหตุ และเห็นหรือได้ยินอะไรบ้าง? (คุยกันตรงหน้า คุยไมค์ หรือพิมพ์ในแท็บ "สนทนา" ก็ได้)'
+                  : 'นำเบาะแสใหม่มาซักถามเทียบกัน — ฟังให้ดีว่าเวลาหรือรายละเอียดของใครขัดกันตรงไหน',
+                `ลองเข้าแท็บ "กระดาน" เพื่อปักหมุดเวลาและจับคู่หลักฐาน 2 ชิ้น ถ้าตรงความจริงจะขึ้น "ยืนยันความจริงแล้ว ★" (ยืนยันแล้ว ${verifiedLinksCount} คู่)`,
+                'ถ้าการ์ดใน "แฟ้มส่วนตัว" ช่วยให้เพื่อนเข้าใจภาพรวมมากขึ้น สามารถกดเปิดเผยลงโต๊ะกลางเพื่อเพิ่มความเชื่อใจได้',
+              ]
+            : [
+                r === 1
+                  ? 'Start by introducing your character: who you are, where you were, and what you saw or heard (talk aloud or use the Chat tab).'
+                  : 'Cross-check new clues against earlier stories — contradictions in time or detail always have a cause.',
+                `Use "Board" to pin events on the Timeline and link 2 cards to verify canonical connections (${verifiedLinksCount} verified so far).`,
+                'You may disclose a private card or secret from your Dossier anytime to build Trust.',
+              ],
+          quickLinks: [
+            ...(activeTab !== 'BOARD'
+              ? [{ tab: 'BOARD' as WorkspaceTab, label: isTh ? 'ไปกระดานสืบสวน' : 'Board' }]
+              : []),
+            ...(activeTab !== 'DISCUSSION'
+              ? [{ tab: 'DISCUSSION' as WorkspaceTab, label: isTh ? 'ไปห้องสนทนา' : 'Chat' }]
+              : []),
+            ...(activeTab !== 'DOSSIER'
+              ? [{ tab: 'DOSSIER' as WorkspaceTab, label: isTh ? 'ดูแฟ้มส่วนตัว' : 'Dossier' }]
+              : []),
+          ],
+        };
+
+      case 'ACTION':
+        return {
+          headline: isTh
+            ? 'เฟส 4: ทุกคนเลือกการกระทำสืบสวนคนละ 1 อย่าง'
+            : 'Phase 4: Each Player Commits 1 Investigation Action',
+          tips: isTh
+            ? [
+                'เลือกการกระทำที่ช่วยไขปริศนาได้จริง เช่น "สืบค้นเบาะแส" เพื่อปลดหลักฐานชิ้นใหม่ หรือ "เฝ้าสังเกต (Observe)" เพื่อรับคำใบ้ลับว่าหลักฐานคู่ไหนเชื่อมกันได้',
+                mode === 'LOCAL'
+                  ? 'โหมดเครื่องเดียว: แตะชื่อตัวเองด้านบน → เลือกการกระทำแล้วกดยืนยัน (หน้าจอจะซ่อนอัตโนมัติเพื่อให้ส่งเครื่องต่อ)'
+                  : view.self.hasActedThisRound
+                    ? 'คุณส่งการกระทำในรอบนี้เรียบร้อยแล้ว ✓ รอผู้เล่นคนอื่นส่งให้ครบ'
+                    : 'เลือกการกระทำและเป้าหมายด้านล่าง แล้วกดปุ่ม "ยืนยันการกระทำรอบนี้"',
+              ]
+            : [
+                'Pick 1 meaningful action: e.g., Investigate (unlocks hidden Evidence), Observe (private hint of a linkable Evidence pair), Question, or Protect.',
+                mode === 'LOCAL'
+                  ? 'Local Pass & Play: tap your name above, commit your action, and the screen will auto-hide for the next player.'
+                  : view.self.hasActedThisRound
+                    ? 'Your action is locked in ✓ Waiting for remaining players.'
+                    : 'Choose an action and target below, then click "COMMIT ACTION".',
+              ],
+          quickLinks:
+            activeTab !== 'ACTION_VOTE'
+              ? [{ tab: 'ACTION_VOTE', label: isTh ? 'ไปเลือกการกระทำ' : 'Choose Action' }]
+              : [],
+        };
+
+      case 'VOTING':
+        return {
+          headline: isTh
+            ? 'เฟส 5: ปรึกษากันแล้วลงคะแนนตัดสินประจำรอบ'
+            : 'Phase 5: Discuss & Cast Your Round Ballot',
+          tips: isTh
+            ? [
+                'อ่านคำถามโหวตให้ดี — บางรอบคือการตัดสินใจร่วมกันหรือเลือกสมมติฐานความจริง ไม่จำเป็นต้องเป็นการชี้ตัวฆาตกรทุกครั้ง',
+                mode === 'LOCAL'
+                  ? 'โหมดเครื่องเดียว: ผลัดกันแตะชื่อตัวเองเพื่อโหวตทีละคน ระบบจะล้างตัวเลือกและล็อกหน้าจอทันทีหลังโหวต'
+                  : view.self.hasVotedThisRound
+                    ? 'ส่งคะแนนโหวตลับของคุณแล้ว ✓ รอทุกคนโหวตครบแล้ว Host จะปิดหีบสรุปผล'
+                    : 'กดเลือกตัวเลือกที่ต้องการ (หรือเลือก "งดออกเสียง" หากยังไม่แน่ใจ)',
+              ]
+            : [
+                'Read the vote prompt carefully — ballots cover group decisions, trust, or truth hypotheses, not only accusations.',
+                mode === 'LOCAL'
+                  ? 'Local Pass & Play: take turns tapping your name to vote — selections clear and hide immediately after each ballot.'
+                  : view.self.hasVotedThisRound
+                    ? 'Your secret ballot is recorded ✓ Waiting for everyone to finish.'
+                    : 'Select your choice below (or Abstain if undecided).',
+              ],
+          quickLinks:
+            activeTab !== 'ACTION_VOTE'
+              ? [{ tab: 'ACTION_VOTE', label: isTh ? 'ไปคูหาลงคะแนน' : 'Open Ballot' }]
+              : [],
+        };
+
+      case 'CONSEQUENCE':
+      default:
+        return {
+          headline: isTh
+            ? isFinalRound
+              ? 'เฟส 6 (รอบสุดท้าย): อ่านผลสรุปแล้วเตรียมเปิดผนึก THE TRUTH FILE!'
+              : `เฟส 6: อ่านผลลัพธ์ของรอบที่ ${r} ก่อนเข้าสู่รอบถัดไป`
+            : isFinalRound
+              ? 'Phase 6 (Final Round): Read Outcomes & Unseal THE TRUTH FILE!'
+              : `Phase 6: Review Round ${r} Outcomes`,
+          tips: isTh
+            ? [
+                'อ่านกล่อง "ผลลัพธ์ของรอบที่ผ่านมา" บนแท็บโต๊ะเหตุการณ์ ดูว่าผลการโหวตและการกระทำของทุกคนปลดล็อกเบาะแสอะไรบ้าง',
+                isFinalRound
+                  ? 'นี่คือบทสรุปของรอบสุดท้ายแล้ว — เมื่ออ่านครบ กดปุ่ม "เปิดผนึก THE TRUTH FILE" เพื่อเฉลยความจริงทั้งหมดและเทียบกับสิ่งที่ทุกคนเชื่อ!'
+                  : 'สังเกตค่า "ตึงเครียด" และ "เชื่อใจ" ที่เปลี่ยนไป แล้วกดปุ่มเข้าสู่รอบถัดไปเมื่อทุกคนพร้อม',
+              ]
+            : [
+                'Read the "Round Consequences Log" on the Table tab to see how votes and actions changed the case.',
+                isFinalRound
+                  ? 'Final round complete — click "UNSEAL THE TRUTH FILE" when ready to reveal the full canonical truth!'
+                  : 'Check how Tension and Trust shifted, then advance to the next round.',
+              ],
+          quickLinks:
+            activeTab !== 'TABLE'
+              ? [{ tab: 'TABLE', label: isTh ? 'ไปโต๊ะเหตุการณ์' : 'Open Table' }]
+              : [],
+        };
+    }
+  })();
+
   const crisisBlocksPrivate = view.activeCrisis?.rule === 'BLOCK_PRIVATE_MESSAGES';
   const evidenceCardsPublic = view.publicCards.filter((c) => c.type === 'EVIDENCE');
   const pendingPlayerObj = localPlayerSwitcher?.allPlayers.find(
@@ -1129,9 +1361,72 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
         </div>
 
         {/* MAIN CONTENT GRID */}
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="mt-4 grid grid-cols-1 gap-6 sm:mt-6 lg:grid-cols-12">
           {/* Primary Panel (8 cols) */}
-          <div className="space-y-6 lg:col-span-8">
+          <div className="space-y-5 lg:col-span-8">
+            {/* COLLAPSIBLE CONTEXTUAL PHASE FIELD GUIDE */}
+            <section
+              aria-label={locale === 'th' ? 'คำแนะนำประจำเฟส' : 'Phase Field Guide'}
+              className="border border-[#A98C57]/35 bg-[#131217]/95"
+            >
+              <button
+                type="button"
+                onClick={() => setShowPhaseGuide((v) => !v)}
+                aria-expanded={showPhaseGuide}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-[#19171E] sm:px-4"
+              >
+                <span className="flex min-w-0 items-center gap-2">
+                  <Compass className="h-4 w-4 shrink-0 text-[#C7AB74]" />
+                  <span className="truncate font-archive text-xs font-medium text-[#E5DEC9]">
+                    <span className="mr-1.5 text-[#C7AB74]">
+                      {locale === 'th' ? 'ไกด์เฟสนี้:' : 'GUIDE:'}
+                    </span>
+                    {phaseGuide.headline}
+                  </span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-1 font-archive text-[10px] tracking-wider text-[#A98C57] uppercase">
+                  <span>
+                    {showPhaseGuide
+                      ? locale === 'th'
+                        ? 'ซ่อน'
+                        : 'Hide'
+                      : locale === 'th'
+                        ? 'ดูวิธีเล่นเฟสนี้'
+                        : 'Show'}
+                  </span>
+                  {showPhaseGuide ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </span>
+              </button>
+
+              {showPhaseGuide && (
+                <div className="border-t border-[#A98C57]/20 px-3.5 py-3 sm:px-4">
+                  <ul className="space-y-1.5 text-xs leading-relaxed text-[#CFC5AB] list-disc pl-4">
+                    {phaseGuide.tips.map((tip, idx) => (
+                      <li key={idx}>{tip}</li>
+                    ))}
+                  </ul>
+                  {phaseGuide.quickLinks.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {phaseGuide.quickLinks.map((ql) => (
+                        <button
+                          key={ql.tab}
+                          type="button"
+                          onClick={() => openWorkspaceTab(ql.tab)}
+                          className="cursor-pointer border border-[#C7AB74]/50 bg-[#1B1914] px-2.5 py-1 font-archive text-[11px] text-[#E5DEC9] transition-colors hover:border-[#C7AB74] hover:bg-[#6E1F28]/60"
+                        >
+                          → {ql.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
             {/* TAB 1: TABLE & INCIDENT */}
             {activeTab === 'TABLE' && (
               <>
