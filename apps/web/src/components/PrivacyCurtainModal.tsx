@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import type { Locale } from '@veil/game-core/public';
 import { Eye, EyeOff, Lock, ShieldAlert } from 'lucide-react';
 import { soundEngine } from '../audio/SoundEngine';
+import type { PinVerificationResult } from '../controllers/LocalGameController';
 
 interface PrivacyCurtainModalProps {
   locale: Locale;
@@ -9,15 +10,17 @@ interface PrivacyCurtainModalProps {
   requirePin: boolean;
   darkScreen: boolean;
   countdownSeconds: number;
-  onVerifyPin: (pin: string) => boolean;
+  initialLockStatus: { attemptsRemaining: number; lockedUntilMs: number | null };
+  onVerifyPin: (pin: string) => Promise<PinVerificationResult>;
   onUnlocked: () => void;
   onCancel: () => void;
 }
 
 /**
  * Mode B (Local Pass & Play) Privacy Shield:
- * Strictly blocks all private player data until the receiving player confirms ownership,
- * passes optional PIN verification, and completes the anti-peek countdown.
+ * - Verifies salted SHA-256 PIN asynchronously when enabled.
+ * - Enforces 3-strike rate-limit with 15-second cooldown timer.
+ * - Pauses game discussion timer while open.
  */
 export const PrivacyCurtainModal: React.FC<PrivacyCurtainModalProps> = ({
   locale,
@@ -25,13 +28,41 @@ export const PrivacyCurtainModal: React.FC<PrivacyCurtainModalProps> = ({
   requirePin,
   darkScreen,
   countdownSeconds,
+  initialLockStatus,
   onVerifyPin,
   onUnlocked,
   onCancel,
 }) => {
   const [pin, setPin] = useState('');
-  const [pinErr, setPinErr] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [lockedUntilMs, setLockedUntilMs] = useState<number | null>(
+    initialLockStatus.lockedUntilMs
+  );
+  const [lockSecondsLeft, setLockSecondsLeft] = useState<number>(() =>
+    initialLockStatus.lockedUntilMs
+      ? Math.max(0, Math.ceil((initialLockStatus.lockedUntilMs - Date.now()) / 1000))
+      : 0
+  );
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  useEffect(() => {
+    if (!lockedUntilMs) {
+      setLockSecondsLeft(0);
+      return;
+    }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lockedUntilMs - Date.now()) / 1000));
+      setLockSecondsLeft(left);
+      if (left <= 0) {
+        setLockedUntilMs(null);
+        setPinError(null);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 500);
+    return () => window.clearInterval(id);
+  }, [lockedUntilMs]);
 
   useEffect(() => {
     if (remaining === null) return;
@@ -40,17 +71,48 @@ export const PrivacyCurtainModal: React.FC<PrivacyCurtainModalProps> = ({
       onUnlocked();
       return;
     }
-    const timer = window.setTimeout(() => setRemaining((r) => (r !== null ? r - 1 : null)), 1000);
+    const timer = window.setTimeout(
+      () => setRemaining((r) => (r !== null ? r - 1 : null)),
+      1000
+    );
     return () => window.clearTimeout(timer);
   }, [remaining, onUnlocked]);
 
-  const handleBeginUnlock = (e: React.FormEvent) => {
+  const handleBeginUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (requirePin && !onVerifyPin(pin)) {
-      setPinErr(true);
-      return;
+    if (lockSecondsLeft > 0 || checking) return;
+
+    if (requirePin) {
+      if (pin.length < 4) {
+        setPinError(
+          locale === 'th' ? 'กรุณากรอกรหัส PIN 4 หลักให้ครบ' : 'Enter your 4-digit PIN'
+        );
+        return;
+      }
+      setChecking(true);
+      const res = await onVerifyPin(pin);
+      setChecking(false);
+      if (!res.ok) {
+        setPin('');
+        if (res.lockedUntilMs) {
+          setLockedUntilMs(res.lockedUntilMs);
+          setPinError(
+            locale === 'th'
+              ? 'กรอกรหัสผิดเกิน 3 ครั้ง กรุณารอสักครู่ก่อนลองใหม่'
+              : 'Too many failed attempts. Please wait before retrying.'
+          );
+        } else {
+          setPinError(
+            locale === 'th'
+              ? `รหัส PIN ไม่ถูกต้อง (ลองได้อีก ${res.attemptsRemaining} ครั้ง)`
+              : `Incorrect PIN (${res.attemptsRemaining} attempts remaining)`
+          );
+        }
+        return;
+      }
     }
-    setPinErr(false);
+
+    setPinError(null);
     if (countdownSeconds <= 0) {
       soundEngine.playCardOpen();
       onUnlocked();
@@ -69,7 +131,7 @@ export const PrivacyCurtainModal: React.FC<PrivacyCurtainModalProps> = ({
     >
       <form
         onSubmit={handleBeginUnlock}
-        className="dossier-sheet w-full max-w-md border-[#8C2733]/70 p-8 text-center"
+        className="dossier-sheet w-full max-w-md border-[#8C2733]/70 p-7 text-center sm:p-8"
       >
         <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center border border-[#A98C57]/40 bg-[#141417]">
           <EyeOff className="h-6 w-6 text-[#C7AB74]" />
@@ -80,39 +142,51 @@ export const PrivacyCurtainModal: React.FC<PrivacyCurtainModalProps> = ({
         </p>
 
         <h2 className="mt-3 font-editorial text-3xl text-[#E5DEC9]">
-          {locale === 'th' ? `ส่งอุปกรณ์ให้ ${targetPlayerName}` : `Pass Device to ${targetPlayerName}`}
+          {locale === 'th'
+            ? `ส่งอุปกรณ์ให้ ${targetPlayerName}`
+            : `Pass Device to ${targetPlayerName}`}
         </h2>
 
         <p className="mt-3 text-sm leading-relaxed text-[#CFC5AB]/85">
           {locale === 'th'
-            ? 'ข้อมูลส่วนตัวของผู้เล่นก่อนหน้าถูกซ่อนไว้ทั้งหมดแล้ว โปรดยืนยันว่าไม่มีผู้อื่นมองหน้าจอก่อนเปิดแฟ้มลับ'
-            : 'All previous private data has been cleared. Confirm nobody else can see the screen before unsealing your dossier.'}
+            ? 'ข้อมูลส่วนตัวและคะแนนโหวตของผู้เล่นก่อนหน้าถูกซ่อนไว้ทั้งหมดแล้ว โปรดยืนยันว่าไม่มีผู้อื่นมองหน้าจอก่อนเปิดแฟ้มลับ (ตัวจับเวลาหยุดพักชั่วคราว)'
+            : 'All previous private data and votes are cleared. Confirm nobody else can see the screen before unsealing (timer paused).'}
         </p>
 
         {requirePin && remaining === null && (
           <div className="mt-6 text-left">
             <label className="inline-flex items-center gap-1.5 font-archive text-xs text-[#A98C57] uppercase">
               <Lock className="h-3.5 w-3.5" />
-              {locale === 'th' ? 'กรอกรหัส PIN ส่วนตัว' : 'Enter Personal PIN'}
+              {locale === 'th' ? 'กรอกรหัส PIN ส่วนตัว 4 หลัก' : 'Enter Personal 4-Digit PIN'}
             </label>
             <input
               type="password"
               inputMode="numeric"
               maxLength={4}
+              disabled={lockSecondsLeft > 0}
               value={pin}
               onChange={(e) => {
                 setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
-                setPinErr(false);
+                setPinError(null);
               }}
               placeholder="••••"
               autoFocus
-              className="mt-2 w-full border border-[#A98C57]/40 bg-[#0B0B0D] px-4 py-2.5 text-center font-archive text-lg tracking-[0.5em] text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+              className="mt-2 w-full border border-[#A98C57]/40 bg-[#0B0B0D] px-4 py-2.5 text-center font-archive text-lg tracking-[0.5em] text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none disabled:opacity-40"
             />
-            {pinErr && (
+            {lockSecondsLeft > 0 ? (
               <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#E58A94]">
                 <ShieldAlert className="h-3.5 w-3.5" />
-                {locale === 'th' ? 'รหัส PIN ไม่ถูกต้อง' : 'Incorrect PIN'}
+                {locale === 'th'
+                  ? `ล็อกชั่วคราวเนื่องจากใส่ผิดเกินกำหนด — ลองใหม่ได้ใน ${lockSecondsLeft} วินาที`
+                  : `Temporarily locked — retry in ${lockSecondsLeft}s`}
               </p>
+            ) : (
+              pinError && (
+                <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#E58A94]">
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  {pinError}
+                </p>
+              )
             )}
           </div>
         )}
@@ -128,7 +202,8 @@ export const PrivacyCurtainModal: React.FC<PrivacyCurtainModalProps> = ({
           <div className="mt-7 flex flex-col gap-3">
             <button
               type="submit"
-              className="veil-btn-primary w-full cursor-pointer inline-flex items-center justify-center gap-2 py-3.5 font-archive text-xs tracking-[0.22em] uppercase"
+              disabled={lockSecondsLeft > 0 || checking}
+              className="veil-btn-primary w-full cursor-pointer inline-flex items-center justify-center gap-2 py-3.5 font-archive text-xs tracking-[0.22em] uppercase disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Eye className="h-4 w-4" />
               <span>

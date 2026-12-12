@@ -327,8 +327,8 @@ describe('Security & Private Data Isolation (projectStateForPlayer)', () => {
       mode: 'LOCAL',
       scenario: scenarioTheLastNight,
       players: [
-        { id: 'lp1', name: 'นลินี', isHost: true, localPin: '1234' },
-        { id: 'lp2', name: 'ภาคิน', localPin: '5678' },
+        { id: 'lp1', name: 'นลินี', isHost: true, localPinHash: 'sha256-hash-1', localPinSalt: 'salt-1' },
+        { id: 'lp2', name: 'ภาคิน', localPinHash: 'sha256-hash-2', localPinSalt: 'salt-2' },
         { id: 'lp3', name: 'หมอปราโมทย์' },
       ],
       seed: 2026,
@@ -346,7 +346,8 @@ describe('Security & Private Data Isolation (projectStateForPlayer)', () => {
     const restored = JSON.parse(JSON.stringify(state)) as typeof state;
     expect(restored.mode).toBe('LOCAL');
     expect(restored.timelinePins).toHaveLength(1);
-    expect(restored.players[0]!.localPin).toBe('1234');
+    expect(restored.players[0]!.localPinHash).toBe('sha256-hash-1');
+    expect(JSON.stringify(restored)).not.toContain('"localPin":');
 
     const next = SharedGameRules.advancePhase(scenarioTheLastNight, restored);
     expect(next.phase).toBe('ACTION');
@@ -411,5 +412,43 @@ describe('Security & Private Data Isolation (projectStateForPlayer)', () => {
       expect(n).toBeGreaterThanOrEqual(picked.minPlayers);
       expect(n).toBeLessThanOrEqual(picked.maxPlayers);
     }
+  });
+
+  it('attributes public NPC memory cards in third-person and paces CASE-001 nephew vial reveal to Round 2', () => {
+    let state = SharedGameRules.startGame({
+      sessionId: 'npc-attr-test',
+      roomCode: null,
+      mode: 'LOCAL',
+      scenario: scenarioTheLastNight,
+      players: [
+        { id: 'p1', name: 'P1', isHost: true },
+        { id: 'p2', name: 'P2' },
+        { id: 'p3', name: 'P3' },
+      ],
+      seed: 12,
+    });
+    state = SharedGameRules.advancePhase(scenarioTheLastNight, state); // R1 REVELATION
+    const p1View = SharedGameRules.projectStateForPlayer(
+      scenarioTheLastNight,
+      state,
+      'p1'
+    );
+
+    // NPC public memory cards (MEM-04 lawyer / MEM-05 caretaker) must show third-person npcDescription & sourceAttribution!
+    const npcPublicMemories = p1View.publicCards.filter(
+      (c) => c.type === 'MEMORY' && c.sourceAttribution?.isNpc
+    );
+    expect(npcPublicMemories.length).toBeGreaterThan(0);
+    for (const card of npcPublicMemories) {
+      expect(card.description.th.startsWith('คุณ')).toBe(false);
+      expect(card.sourceAttribution?.name.th.length).toBeGreaterThan(0);
+    }
+
+    // Nephew's Round 2 memory (ln-mem-nephew) is NOT dealt in Round 1
+    const allR1Cards = [
+      ...p1View.publicCards,
+      ...state.players.flatMap((p) => p.privateCardIds.map((id) => ({ id }))),
+    ];
+    expect(allR1Cards.some((c) => c.id === 'ln-mem-nephew')).toBe(false);
   });
 });

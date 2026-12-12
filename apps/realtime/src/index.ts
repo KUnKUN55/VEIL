@@ -99,7 +99,7 @@ export default {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             roomCode,
-            hostName: body.hostName ?? 'Host',
+            hostName: body.hostName ?? '',
             selectionMode: body.selectionMode ?? (body.scenarioId === 'RANDOM' ? 'RANDOM' : 'MANUAL'),
             scenarioId: body.scenarioId ?? 'case-001',
             locale: body.locale ?? 'th',

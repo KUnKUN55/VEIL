@@ -19,6 +19,7 @@ import { VeilLogo } from '../components/VeilLogo';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AppRoute } from '../components/TopNav';
 import { soundEngine } from '../audio/SoundEngine';
+import { routeToPath, onSpaLinkClick } from '../routing';
 
 interface LandingViewProps {
   locale: Locale;
@@ -93,28 +94,30 @@ export const LandingView: React.FC<LandingViewProps> = ({
             </p>
 
             <div className="mt-10 flex flex-wrap items-center gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playDocumentTurn();
-                  onNavigate('MENU');
-                }}
+              <a
+                href={routeToPath('MENU')}
+                onClick={(e) =>
+                  onSpaLinkClick(e, 'MENU', onNavigate, () =>
+                    soundEngine.playDocumentTurn()
+                  )
+                }
                 className="veil-btn-primary cursor-pointer inline-flex items-center gap-3 px-7 py-3.5 font-archive text-xs font-medium tracking-[0.24em] uppercase"
               >
                 <span>{pickText(UI_TEXT.hero.enterVeil, locale)}</span>
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </a>
 
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playDocumentTurn();
-                  onNavigate('SCENARIOS');
-                }}
+              <a
+                href={routeToPath('SCENARIOS')}
+                onClick={(e) =>
+                  onSpaLinkClick(e, 'SCENARIOS', onNavigate, () =>
+                    soundEngine.playDocumentTurn()
+                  )
+                }
                 className="veil-btn-secondary cursor-pointer inline-flex items-center gap-2.5 px-6 py-3.5 font-archive text-xs tracking-[0.2em] uppercase"
               >
                 <span>{pickText(UI_TEXT.hero.discoverStories, locale)}</span>
-              </button>
+              </a>
             </div>
           </div>
         </div>
@@ -185,14 +188,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </ul>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('ONLINE_LOBBY')}
+            <a
+              href={routeToPath('ONLINE_LOBBY')}
+              onClick={(e) => onSpaLinkClick(e, 'ONLINE_LOBBY', onNavigate)}
               className="veil-btn-primary mt-8 cursor-pointer inline-flex items-center justify-center gap-2 px-5 py-3 font-archive text-xs tracking-[0.2em] uppercase"
             >
               <span>{locale === 'th' ? 'เข้าสู่ห้องออนไลน์' : 'OPEN ONLINE LOBBY'}</span>
               <ArrowRight className="h-4 w-4" />
-            </button>
+            </a>
           </div>
 
           <div className="dossier-sheet flex flex-col justify-between p-7 sm:p-8">
@@ -228,14 +231,14 @@ export const LandingView: React.FC<LandingViewProps> = ({
               </ul>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('LOCAL_SETUP')}
+            <a
+              href={routeToPath('LOCAL_SETUP')}
+              onClick={(e) => onSpaLinkClick(e, 'LOCAL_SETUP', onNavigate)}
               className="veil-btn-secondary mt-8 cursor-pointer inline-flex items-center justify-center gap-2 px-5 py-3 font-archive text-xs tracking-[0.2em] uppercase"
             >
               <span>{locale === 'th' ? 'ตั้งค่าเกมบนเครื่องเดียว' : 'START LOCAL PASS & PLAY'}</span>
               <ArrowRight className="h-4 w-4" />
-            </button>
+            </a>
           </div>
         </div>
       </section>
@@ -263,13 +266,13 @@ export const LandingView: React.FC<LandingViewProps> = ({
                 <Shuffle className="h-3.5 w-3.5" />
                 <span>{locale === 'th' ? 'สุ่มแฟ้มปริศนา (ออนไลน์)' : 'Blind Random (Online)'}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('SCENARIOS')}
+              <a
+                href={routeToPath('SCENARIOS')}
+                onClick={(e) => onSpaLinkClick(e, 'SCENARIOS', onNavigate)}
                 className="cursor-pointer font-archive text-xs tracking-[0.2em] text-[#C7AB74] underline-offset-4 hover:underline uppercase"
               >
                 {locale === 'th' ? 'เปิดคลังแฟ้มทั้งหมด →' : 'OPEN FULL ARCHIVE →'}
-              </button>
+              </a>
             </div>
           </div>
 

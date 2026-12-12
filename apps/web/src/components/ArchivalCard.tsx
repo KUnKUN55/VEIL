@@ -83,6 +83,18 @@ export const ArchivalCard: React.FC<ArchivalCardProps> = ({
           {t(card.title, locale)}
         </h4>
 
+        {!isPrivate && card.sourceAttribution && (
+          <p className="mt-1 font-archive text-[10px] tracking-wider text-[#C7AB74] uppercase">
+            {card.sourceAttribution.isNpc
+              ? locale === 'th'
+                ? `แฟ้มพยาน NPC · ${t(card.sourceAttribution.name, locale)} (${t(card.sourceAttribution.archetype, locale)})`
+                : `NPC CASE FILE · ${t(card.sourceAttribution.name, locale)}`
+              : locale === 'th'
+                ? `เอกสารเปิดเผย · ${t(card.sourceAttribution.name, locale)}`
+                : `DISCLOSED BY · ${t(card.sourceAttribution.name, locale)}`}
+          </p>
+        )}
+
         <p className="mt-2 flex-1 text-sm leading-relaxed text-[#CFC5AB]/90">
           {t(card.description, locale)}
         </p>

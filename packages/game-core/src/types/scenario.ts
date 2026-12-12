@@ -151,12 +151,25 @@ export interface CardDefinition {
   messageSubtype?: MessageSubtype;
   title: LocalizedText;
   description: LocalizedText;
+  /**
+   * Optional third-person archival framing shown when this character-owned card is surfaced
+   * publicly as an NPC Case File (avoiding confusing "You..." phrasing for unassigned NPCs).
+   */
+  npcDescription?: LocalizedText;
   artwork: string;
   visibility: CardVisibility;
   /**
    * Character ID this private/targeted card belongs to, if any.
    */
   ownerCharacterId?: string;
+  /**
+   * Populated dynamically when projected onto the public board so readers know whose testimony it is.
+   */
+  sourceAttribution?: {
+    name: LocalizedText;
+    archetype: LocalizedText;
+    isNpc: boolean;
+  };
   /**
    * Which round this card enters play (0 = setup, 1..N = round number).
    */

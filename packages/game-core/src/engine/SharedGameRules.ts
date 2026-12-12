@@ -21,7 +21,13 @@ export interface CreateGameOptions {
   roomCode: string | null;
   mode: 'LOCAL' | 'ONLINE';
   scenario: ScenarioDefinition;
-  players: { id: string; name: string; isHost?: boolean; localPin?: string }[];
+  players: {
+    id: string;
+    name: string;
+    isHost?: boolean;
+    localPinHash?: string;
+    localPinSalt?: string;
+  }[];
   settings?: Partial<GameSettings>;
   seed?: number;
 }
@@ -62,7 +68,8 @@ export class SharedGameRules {
       hasActedThisRound: false,
       hasVotedThisRound: false,
       protectedByPlayerId: null,
-      localPin: p.localPin,
+      localPinHash: p.localPinHash,
+      localPinSalt: p.localPinSalt,
     }));
 
     const seed = options.seed ?? (now % 2147483647);
@@ -618,9 +625,28 @@ export class SharedGameRules {
       .map((id) => CardEngine.getCard(scenario, id))
       .filter((c): c is NonNullable<typeof c> => Boolean(c));
 
+    const npcCharIds = new Set(state.npcCaseFiles.map((n) => n.characterId));
     const publicCards = state.publicCardIds
       .map((id) => CardEngine.getCard(scenario, id))
-      .filter((c): c is NonNullable<typeof c> => Boolean(c));
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .map((card) => {
+        if (!card.ownerCharacterId) return card;
+        const ownerChar = scenario.characters.find(
+          (ch) => ch.id === card.ownerCharacterId
+        );
+        if (!ownerChar) return card;
+        const isNpc = npcCharIds.has(ownerChar.id);
+        return {
+          ...card,
+          description:
+            isNpc && card.npcDescription ? card.npcDescription : card.description,
+          sourceAttribution: {
+            name: ownerChar.name,
+            archetype: ownerChar.archetype,
+            isNpc,
+          },
+        };
+      });
 
     const publicPlayers: PublicPlayerProjection[] = state.players.map((p) => {
       const ch = p.characterId

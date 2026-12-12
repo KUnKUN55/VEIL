@@ -204,6 +204,7 @@ export const ScenarioLibraryView: React.FC<ScenarioLibraryViewProps> = ({
           <button
             type="button"
             onClick={() => setImportStatus(null)}
+            aria-label={locale === 'th' ? 'ปิดแถบแจ้งเตือน' : 'Dismiss notice'}
             className="cursor-pointer p-1 text-[#8A857C] hover:text-[#E5DEC9]"
           >
             <X className="h-4 w-4" />

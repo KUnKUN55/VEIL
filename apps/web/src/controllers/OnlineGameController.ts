@@ -2,6 +2,7 @@ import {
   PUBLIC_CASE_CATALOG,
   type ActionType,
   type GameSettings,
+  type Locale,
   type PlayerProjectedView,
   type PublicCaseSummary,
 } from '@veil/game-core/public';
@@ -45,7 +46,137 @@ export interface OnlineControllerSnapshot {
   lobby: OnlineLobbySnapshot | null;
   game: PlayerProjectedView | null;
   lastError: string | null;
+  lastErrorCode: string | null;
   latencyMs: number | null;
+}
+
+export class OnlineRequestError extends Error {
+  code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'OnlineRequestError';
+    this.code = code;
+  }
+}
+
+export function localizeOnlineError(
+  code: string | null | undefined,
+  rawMessage: string | null | undefined,
+  locale: Locale
+): string {
+  const c = (code ?? '').toUpperCase();
+  const msg = rawMessage ?? '';
+
+  const map: Record<string, { th: string; en: string }> = {
+    ROOM_NOT_FOUND: {
+      th: 'ไม่พบห้องนี้ หรือห้องหมดอายุไปแล้ว — กรุณาตรวจสอบรหัสห้อง 6 ตัวอักษรอีกครั้ง',
+      en: 'Room does not exist or has expired — please double-check the 6-character code.',
+    },
+    NOT_FOUND: {
+      th: 'ไม่พบห้องนี้ หรือรูปแบบรหัสห้องไม่ถูกต้อง (รหัสห้องมี 6 ตัวอักษรและตัวเลข)',
+      en: 'Room not found or invalid room code format (6 alphanumeric characters).',
+    },
+    DUPLICATE_NAME: {
+      th: 'ชื่อผู้เล่นนี้มีคนใช้อยู่แล้วในห้อง กรุณาเลือกชื่ออื่นเพื่อไม่ให้สับสนตอนโหวต',
+      en: 'This display name is already taken in this room. Please pick a unique name.',
+    },
+    INVALID_NAME: {
+      th: 'กรุณากรอกชื่อผู้เล่น (ห้ามเว้นว่างหรือมีเฉพาะช่องว่าง)',
+      en: 'Please enter a display name (cannot be empty or spaces only).',
+    },
+    INVALID_CODE: {
+      th: 'กรุณากรอกรหัสห้องให้ครบ (4–8 ตัวอักษร/ตัวเลข)',
+      en: 'Please enter a valid room code (4–8 alphanumeric characters).',
+    },
+    GAME_ALREADY_STARTED: {
+      th: 'ห้องนี้เริ่มสืบสวนไปแล้ว ไม่สามารถเข้าเป็นผู้เล่นใหม่กลางเกมได้',
+      en: 'This investigation has already started and cannot accept new players.',
+    },
+    ROOM_FULL: {
+      th: 'ห้องนี้มีผู้เล่นครบ 8 คนแล้ว',
+      en: 'This room is already full (8/8 players).',
+    },
+    ROOM_EXPIRED: {
+      th: 'ห้องหมดอายุและล้างข้อมูลชั่วคราวแล้ว',
+      en: 'Room session expired and temporary state was purged.',
+    },
+    CODE_COLLISION: {
+      th: 'ไม่สามารถออกรหัสห้องได้ชั่วคราว กรุณาลองอีกครั้ง',
+      en: 'Unable to allocate a room code right now. Please try again.',
+    },
+    WS_INTERRUPTED: {
+      th: 'การเชื่อมต่อแบบ Real-time สะดุดชั่วคราว — กำลังเชื่อมต่อใหม่อัตโนมัติ...',
+      en: 'Realtime connection interrupted — reconnecting automatically...',
+    },
+    WS_DISCONNECTED: {
+      th: 'ยังไม่ได้เชื่อมต่อกับห้อง — กำลังพยายามเชื่อมต่อใหม่...',
+      en: 'Not connected to room — reconnecting...',
+    },
+    NETWORK_ERROR: {
+      th: 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ออนไลน์ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่',
+      en: 'Cannot reach the online server. Please check your connection and try again.',
+    },
+  };
+
+  if (c && map[c]) {
+    return locale === 'th' ? map[c]!.th : map[c]!.en;
+  }
+
+  // Fallback pattern matching for server string errors (e.g. WebSocket command rejections)
+  const lower = msg.toLowerCase();
+  if (lower.includes('room does not exist') || lower.includes('room not found')) {
+    return locale === 'th' ? map.ROOM_NOT_FOUND!.th : map.ROOM_NOT_FOUND!.en;
+  }
+  if (lower.includes('already taken')) {
+    return locale === 'th' ? map.DUPLICATE_NAME!.th : map.DUPLICATE_NAME!.en;
+  }
+  if (lower.includes('cannot be empty')) {
+    return locale === 'th' ? map.INVALID_NAME!.th : map.INVALID_NAME!.en;
+  }
+  if (lower.includes('already started')) {
+    return locale === 'th' ? map.GAME_ALREADY_STARTED!.th : map.GAME_ALREADY_STARTED!.en;
+  }
+  if (lower.includes('already has 8 players')) {
+    return locale === 'th' ? map.ROOM_FULL!.th : map.ROOM_FULL!.en;
+  }
+  if (lower.includes('only host')) {
+    return locale === 'th'
+      ? 'เฉพาะ Host เท่านั้นที่ดำเนินการคำสั่งนี้ได้'
+      : msg;
+  }
+  if (lower.includes('must be ready')) {
+    return locale === 'th'
+      ? 'ผู้เล่นทุกคนในห้องต้องกด "พร้อมแล้ว" ก่อนเริ่มเกม'
+      : msg;
+  }
+  if (lower.includes('private messages are blocked')) {
+    return locale === 'th'
+      ? 'วิกฤตการณ์ในรอบนี้ระงับการส่งข้อความส่วนตัวชั่วคราว'
+      : msg;
+  }
+  if (lower.includes('already voted')) {
+    return locale === 'th' ? 'คุณลงคะแนนในรอบนี้ไปแล้ว' : msg;
+  }
+  if (lower.includes('already acted') || lower.includes('already submitted')) {
+    return locale === 'th' ? 'คุณส่งการกระทำในรอบนี้ไปแล้ว' : msg;
+  }
+  if (lower.includes('cannot link a card to itself')) {
+    return locale === 'th'
+      ? 'ไม่สามารถเชื่อมโยงหลักฐานชิ้นเดียวกันกับตัวเองได้'
+      : msg;
+  }
+  if (lower.includes('requires') && lower.includes('players')) {
+    return locale === 'th'
+      ? `จำนวนผู้เล่นยังไม่ตรงตามเงื่อนไขของแฟ้มคดี (${msg})`
+      : msg;
+  }
+  if (lower.includes('host is still connected') || lower.includes('grace period')) {
+    return locale === 'th'
+      ? 'Host เดิมยังเชื่อมต่ออยู่หรือยังไม่พ้นช่วงเวลารอ 10 วินาที'
+      : msg;
+  }
+
+  return msg || (locale === 'th' ? 'เกิดข้อผิดพลาดในการเชื่อมต่อห้องออนไลน์' : 'Online room error.');
 }
 
 function getRealtimeHttpBase(): string {
@@ -87,6 +218,7 @@ export class OnlineGameController {
     lobby: null,
     game: null,
     lastError: null,
+    lastErrorCode: null,
     latencyMs: null,
   };
 
@@ -143,36 +275,74 @@ export class OnlineGameController {
     scenarioId: string | null;
     locale: 'th' | 'en';
   }): Promise<StoredOnlineCredentials> {
-    this.snapshot = { ...this.snapshot, lastError: null, connectionStatus: 'CONNECTING' };
+    const trimmedName = input.hostName.trim();
+    if (!trimmedName) {
+      const err = new OnlineRequestError('INVALID_NAME', 'Player name cannot be empty');
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: err.message,
+        lastErrorCode: err.code,
+      };
+      this.emit();
+      throw err;
+    }
+
+    this.snapshot = {
+      ...this.snapshot,
+      lastError: null,
+      lastErrorCode: null,
+      connectionStatus: 'CONNECTING',
+    };
     this.emit();
 
     const base = getRealtimeHttpBase();
-    const res = await fetch(`${base}/rooms`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/rooms`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...input, hostName: trimmedName }),
+      });
+    } catch {
+      const err = new OnlineRequestError('NETWORK_ERROR', 'Unable to reach server');
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: err.message,
+        lastErrorCode: err.code,
+      };
+      this.emit();
+      throw err;
+    }
 
-    const data = (await res.json()) as {
+    const data = (await res.json().catch(() => ({}))) as {
       roomCode?: string;
       playerId?: string;
       token?: string;
       lobby?: OnlineLobbySnapshot;
+      error?: string;
       message?: string;
     };
 
     if (!res.ok || !data.roomCode || !data.playerId || !data.token) {
+      const errCode = data.error || 'CREATE_FAILED';
       const errMsg = data.message || 'Unable to create online room.';
-      this.snapshot = { ...this.snapshot, connectionStatus: 'ERROR', lastError: errMsg };
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: errMsg,
+        lastErrorCode: errCode,
+      };
       this.emit();
-      throw new Error(errMsg);
+      throw new OnlineRequestError(errCode, errMsg);
     }
 
     const creds: StoredOnlineCredentials = {
       roomCode: data.roomCode,
       playerId: data.playerId,
       token: data.token,
-      playerName: input.hostName,
+      playerName: trimmedName,
     };
     this.saveCredentials(creds);
     this.snapshot = {
@@ -180,6 +350,8 @@ export class OnlineGameController {
       roomCode: creds.roomCode,
       selfPlayerId: creds.playerId,
       lobby: data.lobby ?? null,
+      lastError: null,
+      lastErrorCode: null,
     };
     this.connectSocket(creds);
     return creds;
@@ -190,41 +362,90 @@ export class OnlineGameController {
     playerName: string;
     reconnectCreds?: StoredOnlineCredentials;
   }): Promise<StoredOnlineCredentials> {
-    const cleanCode = input.roomCode.trim().toUpperCase();
-    this.snapshot = { ...this.snapshot, lastError: null, connectionStatus: 'CONNECTING' };
+    const cleanCode = input.roomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const trimmedName = input.playerName.trim();
+    if (cleanCode.length < 4 || cleanCode.length > 8) {
+      const err = new OnlineRequestError('INVALID_CODE', 'Invalid room code');
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: err.message,
+        lastErrorCode: err.code,
+      };
+      this.emit();
+      throw err;
+    }
+    if (!input.reconnectCreds && !trimmedName) {
+      const err = new OnlineRequestError('INVALID_NAME', 'Player name cannot be empty');
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: err.message,
+        lastErrorCode: err.code,
+      };
+      this.emit();
+      throw err;
+    }
+
+    this.snapshot = {
+      ...this.snapshot,
+      lastError: null,
+      lastErrorCode: null,
+      connectionStatus: 'CONNECTING',
+    };
     this.emit();
 
     const base = getRealtimeHttpBase();
-    const res = await fetch(`${base}/rooms/${cleanCode}/join`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        playerName: input.playerName,
-        reconnectPlayerId: input.reconnectCreds?.playerId,
-        reconnectToken: input.reconnectCreds?.token,
-      }),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${base}/rooms/${cleanCode}/join`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerName: trimmedName,
+          reconnectPlayerId: input.reconnectCreds?.playerId,
+          reconnectToken: input.reconnectCreds?.token,
+        }),
+      });
+    } catch {
+      const err = new OnlineRequestError('NETWORK_ERROR', 'Unable to reach server');
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: err.message,
+        lastErrorCode: err.code,
+      };
+      this.emit();
+      throw err;
+    }
 
-    const data = (await res.json()) as {
+    const data = (await res.json().catch(() => ({}))) as {
       roomCode?: string;
       playerId?: string;
       token?: string;
       lobby?: OnlineLobbySnapshot;
+      error?: string;
       message?: string;
     };
 
     if (!res.ok || !data.roomCode || !data.playerId || !data.token) {
+      const errCode = data.error || (res.status === 404 ? 'ROOM_NOT_FOUND' : 'JOIN_FAILED');
       const errMsg = data.message || 'Unable to join room';
-      this.snapshot = { ...this.snapshot, connectionStatus: 'ERROR', lastError: errMsg };
+      this.snapshot = {
+        ...this.snapshot,
+        connectionStatus: 'ERROR',
+        lastError: errMsg,
+        lastErrorCode: errCode,
+      };
       this.emit();
-      throw new Error(errMsg);
+      throw new OnlineRequestError(errCode, errMsg);
     }
 
     const creds: StoredOnlineCredentials = {
       roomCode: data.roomCode,
       playerId: data.playerId,
       token: data.token,
-      playerName: input.playerName,
+      playerName: trimmedName || input.reconnectCreds?.playerName || 'Player',
     };
     this.saveCredentials(creds);
     this.snapshot = {
@@ -232,6 +453,8 @@ export class OnlineGameController {
       roomCode: creds.roomCode,
       selfPlayerId: creds.playerId,
       lobby: data.lobby ?? null,
+      lastError: null,
+      lastErrorCode: null,
     };
     this.connectSocket(creds);
     return creds;
@@ -274,6 +497,7 @@ export class OnlineGameController {
         ...this.snapshot,
         connectionStatus: 'CONNECTED',
         lastError: null,
+        lastErrorCode: null,
       };
       this.emit();
       this.pingTimer = window.setInterval(() => {
@@ -292,7 +516,7 @@ export class OnlineGameController {
               game: PlayerProjectedView | null;
               selfPlayerId: string;
             }
-          | { type: 'ERROR'; message: string }
+          | { type: 'ERROR'; code?: string; message: string }
           | { type: 'ROOM_EXPIRED'; message: string };
 
         if (msg.type === 'PONG') {
@@ -311,12 +535,17 @@ export class OnlineGameController {
             lobby: msg.lobby,
             game: msg.game,
             lastError: null,
+            lastErrorCode: null,
           };
           this.emit();
           return;
         }
         if (msg.type === 'ERROR') {
-          this.snapshot = { ...this.snapshot, lastError: msg.message };
+          this.snapshot = {
+            ...this.snapshot,
+            lastError: msg.message,
+            lastErrorCode: msg.code ?? null,
+          };
           this.emit();
           return;
         }
@@ -330,6 +559,7 @@ export class OnlineGameController {
             lobby: null,
             game: null,
             lastError: msg.message,
+            lastErrorCode: 'ROOM_EXPIRED',
             latencyMs: null,
           };
           this.emit();
@@ -361,9 +591,17 @@ export class OnlineGameController {
       this.snapshot = {
         ...this.snapshot,
         lastError: 'Realtime connection interrupted — retrying...',
+        lastErrorCode: 'WS_INTERRUPTED',
       };
       this.emit();
     };
+  }
+
+  clearError(): void {
+    if (this.snapshot.lastError || this.snapshot.lastErrorCode) {
+      this.snapshot = { ...this.snapshot, lastError: null, lastErrorCode: null };
+      this.emit();
+    }
   }
 
   private cleanupTimers(): void {
@@ -382,6 +620,7 @@ export class OnlineGameController {
       this.snapshot = {
         ...this.snapshot,
         lastError: 'Not connected to room — reconnecting...',
+        lastErrorCode: 'WS_DISCONNECTED',
       };
       this.emit();
       return;
@@ -482,6 +721,7 @@ export class OnlineGameController {
       lobby: null,
       game: null,
       lastError: null,
+      lastErrorCode: null,
       latencyMs: null,
     };
     this.emit();

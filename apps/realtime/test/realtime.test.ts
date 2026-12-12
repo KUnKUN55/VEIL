@@ -163,7 +163,32 @@ describe('Cloudflare Durable Objects Real-Time Room Integration', () => {
     expect(created.lobby.selectedCase).toBeNull();
     expect(SpoilerAuditor.auditPreGamePayload(created).findings).toHaveLength(0);
 
-    // 2. Join guest Bob and guest Chai
+    // 1b. Reject blank hostName (400 INVALID_NAME)
+    const blankCreateRes = await fetch(`${BASE_HTTP}/rooms`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostName: '   ', selectionMode: 'RANDOM' }),
+    });
+    expect(blankCreateRes.status).toBe(400);
+    expect(((await blankCreateRes.json()) as any).error).toBe('INVALID_NAME');
+
+    // 2. Join guest Bob and guest Chai (and verify duplicate/blank name rejection)
+    const blankJoinRes = await fetch(`${BASE_HTTP}/rooms/${created.roomCode}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerName: '   ' }),
+    });
+    expect(blankJoinRes.status).toBe(400);
+    expect(((await blankJoinRes.json()) as any).error).toBe('INVALID_NAME');
+
+    const dupHostJoinRes = await fetch(`${BASE_HTTP}/rooms/${created.roomCode}/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playerName: 'hostalice' }),
+    });
+    expect(dupHostJoinRes.status).toBe(409);
+    expect(((await dupHostJoinRes.json()) as any).error).toBe('DUPLICATE_NAME');
+
     const joinBob = (await (
       await fetch(`${BASE_HTTP}/rooms/${created.roomCode}/join`, {
         method: 'POST',

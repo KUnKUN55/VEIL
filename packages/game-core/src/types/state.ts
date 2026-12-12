@@ -39,9 +39,11 @@ export interface PlayerState {
   hasVotedThisRound: boolean;
   protectedByPlayerId: string | null;
   /**
-   * Optional 4-digit PIN used strictly in Local Pass & Play mode.
+   * Salted SHA-256 hash of optional 4-digit PIN used strictly in Local Pass & Play mode.
+   * Plaintext PINs are NEVER persisted in state, localStorage, or IndexedDB.
    */
-  localPin?: string;
+  localPinHash?: string;
+  localPinSalt?: string;
 }
 
 export interface NpcCaseFile {

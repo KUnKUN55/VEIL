@@ -281,6 +281,14 @@ export class VeilRoomDO extends DurableObject<Env> {
             ? null
             : 'case-001';
 
+      const safeName = (body.hostName || '').trim().slice(0, 28);
+      if (!safeName) {
+        return Response.json(
+          { error: 'INVALID_NAME', message: 'Player name cannot be empty' },
+          { status: 400 }
+        );
+      }
+
       this.room = {
         roomCode: body.roomCode,
         selectionMode,
@@ -289,7 +297,7 @@ export class VeilRoomDO extends DurableObject<Env> {
         players: [
           {
             id: hostId,
-            name: (body.hostName || 'Host').trim().slice(0, 28),
+            name: safeName,
             isHost: true,
             isReady: true,
             isConnected: false,
@@ -368,13 +376,25 @@ export class VeilRoomDO extends DurableObject<Env> {
         );
       }
 
+      const safeName = (body.playerName || '').trim().slice(0, 28);
+      if (!safeName) {
+        return Response.json(
+          { error: 'INVALID_NAME', message: 'Player name cannot be empty' },
+          { status: 400 }
+        );
+      }
+      const duplicate = this.room.players.some(
+        (p) => p.name.trim().toLowerCase() === safeName.toLowerCase()
+      );
+      if (duplicate) {
+        return Response.json(
+          { error: 'DUPLICATE_NAME', message: 'This player name is already taken in this room' },
+          { status: 409 }
+        );
+      }
+
       const playerId = crypto.randomUUID();
       const token = crypto.randomUUID();
-      const safeName = (
-        body.playerName || `Player ${this.room.players.length + 1}`
-      )
-        .trim()
-        .slice(0, 28);
 
       this.room.players.push({
         id: playerId,

@@ -2,6 +2,7 @@ import React from 'react';
 import type { Locale } from '@veil/game-core/public';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import type { AppRoute } from '../components/TopNav';
+import { routeToPath, onSpaLinkClick } from '../routing';
 
 interface HowToPlayViewProps {
   locale: Locale;
@@ -122,20 +123,20 @@ export const HowToPlayView: React.FC<HowToPlayViewProps> = ({
       </section>
 
       <div className="mt-10 flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={() => onNavigate('LOCAL_SETUP')}
+        <a
+          href={routeToPath('LOCAL_SETUP')}
+          onClick={(e) => onSpaLinkClick(e, 'LOCAL_SETUP', onNavigate)}
           className="veil-btn-secondary cursor-pointer px-6 py-3 font-archive text-xs tracking-[0.2em] uppercase"
         >
           {locale === 'th' ? 'ลองเล่นบนเครื่องเดียวทันที' : 'Try Local Pass & Play'}
-        </button>
-        <button
-          type="button"
-          onClick={() => onNavigate('ONLINE_LOBBY')}
+        </a>
+        <a
+          href={routeToPath('ONLINE_LOBBY')}
+          onClick={(e) => onSpaLinkClick(e, 'ONLINE_LOBBY', onNavigate)}
           className="veil-btn-primary cursor-pointer px-6 py-3 font-archive text-xs tracking-[0.2em] uppercase"
         >
           {locale === 'th' ? 'สร้างห้องออนไลน์' : 'Host Online Room'}
-        </button>
+        </a>
       </div>
     </div>
   );

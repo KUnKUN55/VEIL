@@ -11,6 +11,8 @@ import type {
 const LOCAL_STORAGE_KEY = 'veil_local_session_v1';
 const IDB_DB_NAME = 'veil_local_db';
 const IDB_STORE = 'sessions';
+const MAX_PIN_ATTEMPTS = 3;
+const PIN_LOCKOUT_MS = 15_000;
 
 type FullGameCoreModule = typeof import('@veil/game-core');
 
@@ -26,16 +28,42 @@ export interface LocalStartConfig {
   settings: Partial<GameSettings>;
 }
 
+export interface PinVerificationResult {
+  ok: boolean;
+  attemptsRemaining: number;
+  lockedUntilMs: number | null;
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function computeSaltedPinHash(pin: string, salt: string): Promise<string> {
+  const data = new TextEncoder().encode(`veil-pin-v1:${salt}:${pin}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return bytesToHex(new Uint8Array(digest));
+}
+
+function constantTimeHexEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 /**
  * Strictly Offline Local Pass & Play Controller.
- * NEVER invokes online APIs or WebSockets.
- * Lazily loads the full offline game engine ONLY when Local Pass & Play or local JSON import is used —
- * keeping the Online Multiplayer browser bundle 100% free of Hidden Truth data.
+ * - Lazily loads the offline engine chunk only when Local Pass & Play is used.
+ * - Hashes player PINs with per-player salted SHA-256 (ZERO plaintext PINs in localStorage/IndexedDB).
+ * - Enforces rate-limited PIN retries (3 failed tries -> 15s cooldown).
  */
 export class LocalGameController {
   private core: FullGameCoreModule | null = null;
   private state: GameState | null = null;
   private playedCaseIds: string[] = [];
+  private pinFailTracker = new Map<string, { failures: number; lockedUntil: number }>();
   private listeners = new Set<() => void>();
 
   constructor() {
@@ -88,7 +116,6 @@ export class LocalGameController {
       return;
     }
     try {
-      // Strip any TruthFile prior to ENDED (already null by engine invariant)
       const safeSnapshot: GameState = {
         ...this.state,
         truthFile: this.state.phase === 'ENDED' ? this.state.truthFile : null,
@@ -148,12 +175,28 @@ export class LocalGameController {
     return this.state !== null;
   }
 
-  isEngineLoaded(): boolean {
-    return this.core !== null;
-  }
-
   getRawState(): GameState | null {
     return this.state;
+  }
+
+  getPinLockoutStatus(playerId: string): {
+    attemptsRemaining: number;
+    lockedUntilMs: number | null;
+  } {
+    const rec = this.pinFailTracker.get(playerId);
+    if (!rec) return { attemptsRemaining: MAX_PIN_ATTEMPTS, lockedUntilMs: null };
+    const now = Date.now();
+    if (rec.lockedUntil > now) {
+      return { attemptsRemaining: 0, lockedUntilMs: rec.lockedUntil };
+    }
+    if (rec.lockedUntil > 0 && rec.lockedUntil <= now) {
+      this.pinFailTracker.delete(playerId);
+      return { attemptsRemaining: MAX_PIN_ATTEMPTS, lockedUntilMs: null };
+    }
+    return {
+      attemptsRemaining: Math.max(0, MAX_PIN_ATTEMPTS - rec.failures),
+      lockedUntilMs: null,
+    };
   }
 
   async importCustomScenarioJson(
@@ -183,13 +226,53 @@ export class LocalGameController {
 
   async startNewLocalGame(config: LocalStartConfig): Promise<GameState> {
     const core = await this.ensureCore();
+
+    // Validate non-empty unique names & mandatory 4-digit PINs when enabled
+    const seenNames = new Set<string>();
+    const requirePin = Boolean(config.settings.requireLocalPin);
+
+    const preparedPlayers = await Promise.all(
+      config.players.map(async (p, idx) => {
+        const cleanName = p.name.trim();
+        if (!cleanName) {
+          throw new Error(`EMPTY_PLAYER_NAME:${idx + 1}`);
+        }
+        const key = cleanName.toLowerCase();
+        if (seenNames.has(key)) {
+          throw new Error(`DUPLICATE_PLAYER_NAME:${cleanName}`);
+        }
+        seenNames.add(key);
+
+        let localPinHash: string | undefined;
+        let localPinSalt: string | undefined;
+        if (requirePin) {
+          const cleanPin = (p.pin ?? '').trim();
+          if (!/^\d{4}$/.test(cleanPin)) {
+            throw new Error(`INVALID_PIN:${cleanName}`);
+          }
+          const saltBytes = new Uint8Array(12);
+          crypto.getRandomValues(saltBytes);
+          localPinSalt = bytesToHex(saltBytes);
+          localPinHash = await computeSaltedPinHash(cleanPin, localPinSalt);
+        }
+
+        return {
+          id: `local-p-${idx + 1}`,
+          name: cleanName,
+          isHost: idx === 0,
+          localPinHash,
+          localPinSalt,
+        };
+      })
+    );
+
     const seedArr = new Uint32Array(2);
     crypto.getRandomValues(seedArr);
 
     const scenario =
       config.selectionMode === 'RANDOM' || !config.scenarioId
         ? core.pickRandomEligibleScenario(
-            config.players.length,
+            preparedPlayers.length,
             seedArr[1]!,
             this.playedCaseIds
           )
@@ -202,17 +285,13 @@ export class LocalGameController {
       this.playedCaseIds.push(scenario.id);
     }
 
+    this.pinFailTracker.clear();
     this.state = core.SharedGameRules.startGame({
       sessionId: `local-${Date.now()}`,
       roomCode: null,
       mode: 'LOCAL',
       scenario,
-      players: config.players.map((p, idx) => ({
-        id: `local-p-${idx + 1}`,
-        name: p.name.trim() || `ผู้เล่น ${idx + 1}`,
-        isHost: idx === 0,
-        localPin: p.pin?.trim() || undefined,
-      })),
+      players: preparedPlayers,
       settings: config.settings,
       seed: seedArr[0]!,
     });
@@ -224,16 +303,62 @@ export class LocalGameController {
 
   clearSession(): void {
     this.state = null;
+    this.pinFailTracker.clear();
     this.persist();
     this.emit();
   }
 
-  verifyPlayerPin(playerId: string, enteredPin: string): boolean {
-    if (!this.state) return false;
+  async verifyPlayerPin(
+    playerId: string,
+    enteredPin: string
+  ): Promise<PinVerificationResult> {
+    if (!this.state) {
+      return { ok: false, attemptsRemaining: 0, lockedUntilMs: null };
+    }
     const player = this.state.players.find((p) => p.id === playerId);
-    if (!player) return false;
-    if (!player.localPin) return true;
-    return player.localPin === enteredPin.trim();
+    if (!player) {
+      return { ok: false, attemptsRemaining: 0, lockedUntilMs: null };
+    }
+
+    // If PIN mode is off, allow immediately
+    if (!this.state.settings.requireLocalPin) {
+      return { ok: true, attemptsRemaining: MAX_PIN_ATTEMPTS, lockedUntilMs: null };
+    }
+
+    // If PIN mode is on, player MUST have a hashed PIN configured
+    if (!player.localPinHash || !player.localPinSalt) {
+      return { ok: false, attemptsRemaining: 0, lockedUntilMs: null };
+    }
+
+    const now = Date.now();
+    const rec = this.pinFailTracker.get(playerId);
+    if (rec && rec.lockedUntil > now) {
+      return { ok: false, attemptsRemaining: 0, lockedUntilMs: rec.lockedUntil };
+    }
+
+    const candidateHash = await computeSaltedPinHash(
+      enteredPin.trim(),
+      player.localPinSalt
+    );
+    if (constantTimeHexEqual(candidateHash, player.localPinHash)) {
+      this.pinFailTracker.delete(playerId);
+      return { ok: true, attemptsRemaining: MAX_PIN_ATTEMPTS, lockedUntilMs: null };
+    }
+
+    const prevFailures = rec && rec.lockedUntil <= now ? 0 : (rec?.failures ?? 0);
+    const nextFailures = prevFailures + 1;
+    if (nextFailures >= MAX_PIN_ATTEMPTS) {
+      const lockedUntil = now + PIN_LOCKOUT_MS;
+      this.pinFailTracker.set(playerId, { failures: nextFailures, lockedUntil });
+      return { ok: false, attemptsRemaining: 0, lockedUntilMs: lockedUntil };
+    }
+
+    this.pinFailTracker.set(playerId, { failures: nextFailures, lockedUntil: 0 });
+    return {
+      ok: false,
+      attemptsRemaining: MAX_PIN_ATTEMPTS - nextFailures,
+      lockedUntilMs: null,
+    };
   }
 
   getProjectedViewForPlayer(playerId: string): PlayerProjectedView | null {
@@ -291,17 +416,24 @@ export class LocalGameController {
     cardIdA: string;
     cardIdB: string;
     hypothesis: string;
-  }): void {
-    if (!this.state || !this.core) return;
+  }): { verified: boolean } {
+    if (!this.state || !this.core) return { verified: false };
     const scenario = this.core.getScenarioById(this.state.scenarioId);
-    if (!scenario) return;
+    if (!scenario) return { verified: false };
+    const beforeCount = this.state.evidenceLinks.filter(
+      (l) => l.verifiedConnectionId !== null
+    ).length;
     this.state = this.core.SharedGameRules.linkEvidenceOnBoard(
       scenario,
       this.state,
       input
     );
+    const afterCount = this.state.evidenceLinks.filter(
+      (l) => l.verifiedConnectionId !== null
+    ).length;
     this.persist();
     this.emit();
+    return { verified: afterCount > beforeCount };
   }
 
   revealCard(playerId: string, cardId: string): void {

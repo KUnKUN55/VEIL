@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import {
   onlineGameController,
+  localizeOnlineError,
+  OnlineRequestError,
   type CaseSelectionMode,
   type OnlineControllerSnapshot,
 } from '../controllers/OnlineGameController';
@@ -66,18 +68,33 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanHostName = hostName.trim();
+    if (!cleanHostName) {
+      setLocalErr(localizeOnlineError('INVALID_NAME', null, locale));
+      return;
+    }
     setLocalErr(null);
     setSubmitting(true);
     try {
       soundEngine.playDocumentTurn();
       await onlineGameController.createRoom({
-        hostName: hostName.trim() || (locale === 'th' ? 'เจ้าบ้าน' : 'Host'),
+        hostName: cleanHostName,
         selectionMode: createMode,
         scenarioId: createMode === 'RANDOM' ? null : createCaseId,
         locale,
       });
     } catch (err) {
-      setLocalErr(err instanceof Error ? err.message : 'Failed to create room');
+      if (err instanceof OnlineRequestError) {
+        setLocalErr(localizeOnlineError(err.code, err.message, locale));
+      } else {
+        setLocalErr(
+          localizeOnlineError(
+            null,
+            err instanceof Error ? err.message : 'Failed to create room',
+            locale
+          )
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -85,21 +102,46 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!joinCode.trim()) return;
+    const cleanCode = joinCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const cleanJoinName = joinName.trim();
+    if (cleanCode.length < 4 || cleanCode.length > 8) {
+      setLocalErr(localizeOnlineError('INVALID_CODE', null, locale));
+      return;
+    }
+    if (!cleanJoinName) {
+      setLocalErr(localizeOnlineError('INVALID_NAME', null, locale));
+      return;
+    }
     setLocalErr(null);
     setSubmitting(true);
     try {
       soundEngine.playDocumentTurn();
       await onlineGameController.joinRoom({
-        roomCode: joinCode.trim().toUpperCase(),
-        playerName: joinName.trim() || (locale === 'th' ? 'ผู้สืบสวน' : 'Investigator'),
+        roomCode: cleanCode,
+        playerName: cleanJoinName,
       });
     } catch (err) {
-      setLocalErr(err instanceof Error ? err.message : 'Failed to join room');
+      if (err instanceof OnlineRequestError) {
+        setLocalErr(localizeOnlineError(err.code, err.message, locale));
+      } else {
+        setLocalErr(
+          localizeOnlineError(
+            null,
+            err instanceof Error ? err.message : 'Failed to join room',
+            locale
+          )
+        );
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  const displayError =
+    localErr ||
+    (onlineSnap.lastError || onlineSnap.lastErrorCode
+      ? localizeOnlineError(onlineSnap.lastErrorCode, onlineSnap.lastError, locale)
+      : null);
 
   const lobby = onlineSnap.lobby;
   const selfPlayer = lobby?.players.find((p) => p.id === onlineSnap.selfPlayerId);
@@ -110,7 +152,7 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
 
   const inviteUrl =
     lobby && typeof window !== 'undefined'
-      ? `${window.location.origin}/?room=${lobby.roomCode}`
+      ? `${window.location.origin}/online?room=${lobby.roomCode}`
       : '';
 
   const copyInvite = async () => {
@@ -203,10 +245,10 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
           </div>
         </div>
 
-        {(onlineSnap.lastError || localErr) && (
+        {displayError && (
           <div className="mb-6 flex items-center gap-2 border border-[#942A36] bg-[#211013] px-4 py-3 text-sm text-[#F4C4C9]">
             <ShieldAlert className="h-4 w-4 shrink-0" />
-            <span>{onlineSnap.lastError || localErr}</span>
+            <span>{displayError}</span>
           </div>
         )}
 
@@ -505,10 +547,10 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
         </p>
       </div>
 
-      {(onlineSnap.lastError || localErr) && (
+      {displayError && (
         <div className="mb-6 flex items-center gap-2 border border-[#942A36] bg-[#211013] px-4 py-3 text-sm text-[#F4C4C9]">
           <ShieldAlert className="h-4 w-4 shrink-0" />
-          <span>{onlineSnap.lastError || localErr}</span>
+          <span>{displayError}</span>
         </div>
       )}
 
@@ -612,12 +654,16 @@ export const OnlineLobbyView: React.FC<OnlineLobbyViewProps> = ({
               02 // {locale === 'th' ? 'เข้าร่วมห้องด้วยรหัส' : 'JOIN ROOM'}
             </span>
             <h2 className="font-editorial text-2xl text-[#E5DEC9]">
-              {locale === 'th' ? 'กรอกรหัสห้อง 6 หลักจากเพื่อน' : 'Enter 6-Character Room Code'}
+              {locale === 'th'
+                ? 'กรอกรหัสห้อง 6 ตัวอักษรจากเพื่อน'
+                : 'Enter 6-Character Room Code'}
             </h2>
 
             <div>
               <label className="block font-archive text-xs text-[#8A857C] uppercase">
-                {locale === 'th' ? 'รหัสห้อง (Room Code)' : 'Room Code'}
+                {locale === 'th'
+                  ? 'รหัสห้อง 6 ตัวอักษร (ตัวอักษรและตัวเลข)'
+                  : 'Room Code (Letters & Numbers)'}
               </label>
               <input
                 type="text"

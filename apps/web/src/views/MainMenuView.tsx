@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { VeilLogo } from '../components/VeilLogo';
 import type { AppRoute } from '../components/TopNav';
+import { routeToPath, onSpaLinkClick } from '../routing';
 
 interface MainMenuViewProps {
   locale: Locale;
@@ -44,7 +45,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
       icon: <Wifi className="h-5 w-5 text-[#C7AB74]" />,
       title: { th: 'เล่นออนไลน์ (Online Multiplayer)', en: 'Play Online Multiplayer' },
       desc: {
-        th: 'สร้างห้องด้วยรหัสเชิญ 6 หลัก หรือเข้าร่วมห้องเพื่อนแบบ Real-time รองรับ 2–8 ผู้เล่น',
+        th: 'สร้างห้องด้วยรหัสเชิญ 6 ตัวอักษร หรือเข้าร่วมห้องเพื่อนแบบ Real-time รองรับ 2–8 ผู้เล่น',
         en: 'Create a 6-character room or join via invite link. Real-time 2–8 player play with strict privacy.',
       },
       highlight: true,
@@ -65,8 +66,8 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
       icon: <FolderOpen className="h-5 w-5 text-[#A98C57]" />,
       title: { th: 'คลังแฟ้มคดี (Scenario Library)', en: 'Scenario Library' },
       desc: {
-        th: 'สำรวจคดีทั้ง 5 เรื่อง กรองตามแนวเรื่องและจำนวนผู้เล่น หรือนำเข้าไฟล์ Scenario JSON',
-        en: 'Browse all 5 launch cases, filter by genre/player count, or import custom Scenario JSON packs.',
+        th: 'สำรวจแฟ้มคดีลับทั้ง 5 เรื่อง กรองตามความยาก ระยะเวลา และจำนวนผู้เล่น หรือนำเข้าไฟล์ JSON',
+        en: 'Browse all 5 sealed cases, filter by difficulty/duration/player count, or import custom Scenario JSON packs.',
       },
     },
     {
@@ -137,10 +138,10 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {items.map((item) => (
-          <button
+          <a
             key={item.route}
-            type="button"
-            onClick={() => onNavigate(item.route)}
+            href={routeToPath(item.route)}
+            onClick={(e) => onSpaLinkClick(e, item.route, onNavigate)}
             className={`dossier-sheet group cursor-pointer flex items-start justify-between gap-4 p-6 text-left transition-all hover:border-[#C7AB74]/70 ${
               item.highlight ? 'border-[#8C2733]/70 bg-[#191417]' : ''
             }`}
@@ -160,7 +161,7 @@ export const MainMenuView: React.FC<MainMenuViewProps> = ({
               </p>
             </div>
             <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[#8A857C] transition-transform group-hover:translate-x-1 group-hover:text-[#C7AB74]" />
-          </button>
+          </a>
         ))}
       </div>
     </div>

@@ -107,7 +107,7 @@ export const TruthFileView: React.FC<TruthFileViewProps> = ({
               onClick={onExitToLibrary}
               className="veil-btn-secondary cursor-pointer px-5 py-2.5 font-archive text-xs tracking-[0.2em] uppercase"
             >
-              {locale === 'th' ? 'กลับสู่คลังแฟ้มคดี' : 'Back to Case Archive'}
+              {locale === 'th' ? 'กลับสู่หน้าแรก' : 'Return to Home'}
             </button>
           </div>
         </div>

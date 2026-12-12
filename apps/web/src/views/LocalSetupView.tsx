@@ -12,6 +12,8 @@ import {
   Users,
   Shuffle,
   FolderOpen,
+  Clock,
+  AlertTriangle,
 } from 'lucide-react';
 import { localGameController } from '../controllers/LocalGameController';
 import { UI_TEXT, pickText } from '../i18n/translations';
@@ -39,38 +41,80 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
     initialScenarioId === 'RANDOM' ? 'case-001' : initialScenarioId
   );
   const [playerCount, setPlayerCount] = useState(4);
-  const [playerNames, setPlayerNames] = useState<string[]>([
-    locale === 'th' ? 'ผู้เล่น 1' : 'Player 1',
-    locale === 'th' ? 'ผู้เล่น 2' : 'Player 2',
-    locale === 'th' ? 'ผู้เล่น 3' : 'Player 3',
-    locale === 'th' ? 'ผู้เล่น 4' : 'Player 4',
-    locale === 'th' ? 'ผู้เล่น 5' : 'Player 5',
-    locale === 'th' ? 'ผู้เล่น 6' : 'Player 6',
-    locale === 'th' ? 'ผู้เล่น 7' : 'Player 7',
-    locale === 'th' ? 'ผู้เล่น 8' : 'Player 8',
-  ]);
+  // Start empty with crisp placeholders so typing a name never concatenates onto "ผู้เล่น 1"!
+  const [playerNames, setPlayerNames] = useState<string[]>(Array(8).fill(''));
   const [playerPins, setPlayerPins] = useState<string[]>(Array(8).fill(''));
   const [requirePin, setRequirePin] = useState(false);
   const [darkPrivacyScreen, setDarkPrivacyScreen] = useState(true);
   const [privacyCountdown, setPrivacyCountdown] = useState(2);
   const [paceMultiplier, setPaceMultiplier] = useState(1);
   const [starting, setStarting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [showOverwriteConfirm, setShowOverwriteConfirm] = useState(false);
 
   const selectedCase =
     PUBLIC_CASE_CATALOG.find((c) => c.id === caseId) ?? PUBLIC_CASE_CATALOG[0]!;
 
-  const handleStart = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const validateBeforeStart = (): {
+    valid: boolean;
+    error?: string;
+    players?: { name: string; pin?: string }[];
+  } => {
+    const activeNames: string[] = [];
+    const seen = new Set<string>();
+    const players: { name: string; pin?: string }[] = [];
+
+    for (let idx = 0; idx < playerCount; idx++) {
+      const raw = playerNames[idx] ?? '';
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        return {
+          valid: false,
+          error:
+            locale === 'th'
+              ? `กรุณากรอกชื่อผู้เล่นคนที่ ${idx + 1} (ห้ามเว้นว่างหรือใส่ช่องว่างล้วน)`
+              : `Please enter a name for Player ${idx + 1} (cannot be blank).`,
+        };
+      }
+      const lower = trimmed.toLowerCase();
+      if (seen.has(lower)) {
+        return {
+          valid: false,
+          error:
+            locale === 'th'
+              ? `ชื่อผู้เล่น "${trimmed}" ซ้ำกัน — กรุณาตั้งชื่อให้แตกต่างกันเพื่อไม่ให้สับสนตอนโหวต`
+              : `Duplicate player name "${trimmed}" — each player needs a unique name.`,
+        };
+      }
+      seen.add(lower);
+      activeNames.push(trimmed);
+
+      let pin: string | undefined;
+      if (requirePin) {
+        const cleanPin = (playerPins[idx] ?? '').trim();
+        if (!/^\d{4}$/.test(cleanPin)) {
+          return {
+            valid: false,
+            error:
+              locale === 'th'
+                ? `เปิดใช้ระบบ PIN แล้ว — กรุณาตั้งรหัสตัวเลข 4 หลักให้ครบสำหรับ "${trimmed}"`
+                : `PIN Lock is enabled — please enter a 4-digit PIN for "${trimmed}".`,
+          };
+        }
+        pin = cleanPin;
+      }
+
+      players.push({ name: trimmed, pin });
+    }
+
+    return { valid: true, players };
+  };
+
+  const executeStart = async (players: { name: string; pin?: string }[]) => {
     setStarting(true);
+    setFormError(null);
     try {
       soundEngine.playCardOpen();
-      const players = Array.from({ length: playerCount }, (_, idx) => ({
-        name:
-          playerNames[idx]?.trim() ||
-          (locale === 'th' ? `ผู้เล่น ${idx + 1}` : `Player ${idx + 1}`),
-        pin: requirePin ? playerPins[idx]?.trim() : undefined,
-      }));
-
       await localGameController.startNewLocalGame({
         selectionMode,
         scenarioId: selectionMode === 'RANDOM' ? null : selectedCase.id,
@@ -84,10 +128,46 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
         },
       });
       onStartLocalGame();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Unable to start local game');
     } finally {
       setStarting(false);
+      setShowOverwriteConfirm(false);
     }
   };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const check = validateBeforeStart();
+    if (!check.valid || !check.players) {
+      setFormError(check.error ?? 'Invalid setup');
+      return;
+    }
+    setFormError(null);
+
+    if (hasLocalSave) {
+      setShowOverwriteConfirm(true);
+      return;
+    }
+    void executeStart(check.players);
+  };
+
+  const handleFillDefaultNames = () => {
+    const next = [...playerNames];
+    for (let i = 0; i < playerCount; i++) {
+      if (!next[i]?.trim()) {
+        next[i] = locale === 'th' ? `นักสืบ ${i + 1}` : `Investigator ${i + 1}`;
+      }
+    }
+    setPlayerNames(next);
+    setFormError(null);
+  };
+
+  const missingPinCount = requirePin
+    ? Array.from({ length: playerCount }, (_, idx) =>
+        /^\d{4}$/.test((playerPins[idx] ?? '').trim()) ? 0 : 1
+      ).reduce<number>((a, b) => a + b, 0)
+    : 0;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -118,8 +198,15 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
         )}
       </div>
 
-      <form onSubmit={handleStart} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left: Blind Case Selection & Privacy Controls */}
+      {formError && (
+        <div className="mb-6 flex items-center gap-2 border border-[#942A36] bg-[#211013] px-4 py-3 text-sm text-[#F4C4C9]">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: Blind Case Selection, Game Pace, Privacy Controls */}
         <div className="space-y-6 lg:col-span-6">
           <div className="dossier-sheet p-6">
             <h2 className="font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
@@ -179,6 +266,7 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
                     soundEngine.playDocumentTurn();
                     setCaseId(e.target.value);
                   }}
+                  aria-label={locale === 'th' ? 'เลือกแฟ้มคดี' : 'Select Case File'}
                   className="mt-3 w-full border border-[#A98C57]/35 bg-[#0B0B0D] px-3.5 py-2.5 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
                 >
                   {PUBLIC_CASE_CATALOG.map((item) => (
@@ -218,17 +306,22 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
             )}
           </div>
 
-          <div className="dossier-sheet space-y-4 p-6">
+          {/* Dedicated Section 02: Game Pace (moved cleanly out of Privacy Settings!) */}
+          <div className="dossier-sheet space-y-3 p-6">
             <h2 className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
-              <Shield className="h-4 w-4" />
-              02 // {locale === 'th' ? 'ตั้งค่าโหมดความเป็นส่วนตัว' : 'PRIVACY & PASS SETTINGS'}
+              <Clock className="h-4 w-4" />
+              02 // {locale === 'th' ? 'จังหวะเวลาอภิปรายแนะนำ' : 'RECOMMENDED DISCUSSION PACE'}
             </h2>
-
+            <p className="text-xs text-[#8A857C]">
+              {locale === 'th'
+                ? 'ใช้กำหนดเวลาแนะนำต่อรอบ (จะหยุดพักอัตโนมัติระหว่างเปิดม่านบังตาส่งเครื่อง)'
+                : 'Sets the suggested discussion pace per round (auto-pauses while passing behind the Privacy Curtain).'}
+            </p>
             <div className="grid grid-cols-3 gap-2">
               {[
-                { mult: 0.75, th: 'เร็ว (0.75x)', en: 'Brisk' },
-                { mult: 1, th: 'มาตรฐาน (1x)', en: 'Standard' },
-                { mult: 1.5, th: 'ยาว (1.5x)', en: 'Extended' },
+                { mult: 0.75, th: 'เร็ว (0.75x)', en: 'Brisk (0.75x)' },
+                { mult: 1, th: 'มาตรฐาน (1x)', en: 'Standard (1x)' },
+                { mult: 1.5, th: 'ยาว (1.5x)', en: 'Extended (1.5x)' },
               ].map((opt) => (
                 <button
                   key={opt.mult}
@@ -244,6 +337,14 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Section 03: Privacy Settings */}
+          <div className="dossier-sheet space-y-4 p-6">
+            <h2 className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
+              <Shield className="h-4 w-4" />
+              03 // {locale === 'th' ? 'ตั้งค่าความเป็นส่วนตัว' : 'PRIVACY & PASS SETTINGS'}
+            </h2>
 
             <div>
               <label className="block font-archive text-xs text-[#8A857C]">
@@ -274,12 +375,17 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
             <label className="flex cursor-pointer items-center justify-between border border-[#A98C57]/20 bg-[#0E0D11] px-3.5 py-2.5 text-sm">
               <span className="inline-flex items-center gap-2">
                 <Lock className="h-3.5 w-3.5 text-[#A98C57]" />
-                {locale === 'th' ? 'เปิดใช้รหัส PIN ส่วนตัวต่อผู้เล่น (เสริม)' : 'Optional Per-Player 4-Digit PIN'}
+                {locale === 'th'
+                  ? 'บังคับรหัส PIN 4 หลักต่อผู้เล่น (เข้ารหัส SHA-256)'
+                  : 'Require 4-Digit Player PIN (SHA-256 Hashed)'}
               </span>
               <input
                 type="checkbox"
                 checked={requirePin}
-                onChange={(e) => setRequirePin(e.target.checked)}
+                onChange={(e) => {
+                  setRequirePin(e.target.checked);
+                  setFormError(null);
+                }}
                 className="accent-[#A98C57]"
               />
             </label>
@@ -292,11 +398,15 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
             <div className="flex items-center justify-between border-b border-[#A98C57]/20 pb-3">
               <h2 className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
                 <Users className="h-4 w-4" />
-                03 // {locale === 'th' ? 'จำนวนและชื่อผู้เล่น (2–8 คน)' : 'PLAYERS (2–8)'}
+                04 // {locale === 'th' ? 'จำนวนและชื่อผู้เล่น (2–8 คน)' : 'PLAYERS (2–8)'}
               </h2>
-              <span className="font-archive text-sm text-[#E5DEC9]">
-                {playerCount} {locale === 'th' ? 'คน' : 'Players'}
-              </span>
+              <button
+                type="button"
+                onClick={handleFillDefaultNames}
+                className="cursor-pointer font-archive text-[11px] text-[#A98C57] underline-offset-4 hover:text-[#E5DEC9] hover:underline"
+              >
+                {locale === 'th' ? 'เติมชื่ออัตโนมัติ' : 'Auto-fill names'}
+              </button>
             </div>
 
             <div className="mt-4 grid grid-cols-7 gap-1.5">
@@ -304,7 +414,10 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
                 <button
                   key={n}
                   type="button"
-                  onClick={() => setPlayerCount(n)}
+                  onClick={() => {
+                    setPlayerCount(n);
+                    setFormError(null);
+                  }}
                   className={`cursor-pointer border py-2 font-archive text-sm transition-colors ${
                     playerCount === n
                       ? 'border-[#C7AB74] bg-[#6E1F28] text-[#E5DEC9]'
@@ -325,48 +438,75 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
             )}
 
             <div className="mt-5 space-y-2.5">
-              {Array.from({ length: playerCount }, (_, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <span className="w-7 font-archive text-xs text-[#8A857C]">
-                    0{idx + 1}
-                  </span>
-                  <input
-                    type="text"
-                    required
-                    maxLength={24}
-                    value={playerNames[idx] ?? ''}
-                    onChange={(e) => {
-                      const next = [...playerNames];
-                      next[idx] = e.target.value;
-                      setPlayerNames(next);
-                    }}
-                    placeholder={locale === 'th' ? `ชื่อผู้เล่น ${idx + 1}` : `Player ${idx + 1} Name`}
-                    className="flex-1 border border-[#A98C57]/30 bg-[#0B0B0D] px-3 py-2 text-sm text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
-                  />
-                  {requirePin && (
+              {Array.from({ length: playerCount }, (_, idx) => {
+                const pinVal = playerPins[idx] ?? '';
+                const pinInvalid = requirePin && !/^\d{4}$/.test(pinVal);
+                return (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="w-7 font-archive text-xs text-[#8A857C]">
+                      0{idx + 1}
+                    </span>
                     <input
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      value={playerPins[idx] ?? ''}
+                      type="text"
+                      maxLength={24}
+                      value={playerNames[idx] ?? ''}
                       onChange={(e) => {
-                        const next = [...playerPins];
-                        next[idx] = e.target.value.replace(/\D/g, '').slice(0, 4);
-                        setPlayerPins(next);
+                        const next = [...playerNames];
+                        next[idx] = e.target.value;
+                        setPlayerNames(next);
+                        setFormError(null);
                       }}
-                      placeholder="PIN"
-                      className="w-20 border border-[#A98C57]/30 bg-[#0B0B0D] px-2.5 py-2 text-center font-archive text-xs text-[#E5DEC9] focus:border-[#C7AB74] focus:outline-none"
+                      placeholder={
+                        locale === 'th'
+                          ? `ชื่อผู้เล่นคนที่ ${idx + 1}`
+                          : `Player ${idx + 1} Name`
+                      }
+                      aria-label={
+                        locale === 'th'
+                          ? `ชื่อผู้เล่นคนที่ ${idx + 1}`
+                          : `Player ${idx + 1} Name`
+                      }
+                      className="flex-1 border border-[#A98C57]/30 bg-[#0B0B0D] px-3 py-2 text-sm text-[#E5DEC9] placeholder:text-[#8A857C]/60 focus:border-[#C7AB74] focus:outline-none"
                     />
-                  )}
-                </div>
-              ))}
+                    {requirePin && (
+                      <input
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        value={pinVal}
+                        onChange={(e) => {
+                          const next = [...playerPins];
+                          next[idx] = e.target.value.replace(/\D/g, '').slice(0, 4);
+                          setPlayerPins(next);
+                          setFormError(null);
+                        }}
+                        placeholder="4 หลัก"
+                        aria-label={`PIN Player ${idx + 1}`}
+                        className={`w-24 border bg-[#0B0B0D] px-2.5 py-2 text-center font-archive text-xs text-[#E5DEC9] focus:outline-none ${
+                          pinInvalid
+                            ? 'border-[#942A36] focus:border-[#D96B77]'
+                            : 'border-[#A98C57]/40 focus:border-[#C7AB74]'
+                        }`}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
+
+            {requirePin && missingPinCount > 0 && (
+              <p className="mt-3 text-xs text-[#E58A94]">
+                {locale === 'th'
+                  ? `ยังเหลือรหัส PIN 4 หลักที่ต้องกรอกอีก ${missingPinCount} คน (ระบบจะไม่เก็บรหัสเป็นข้อความธรรมดา)`
+                  : `${missingPinCount} player(s) still need a 4-digit PIN (stored strictly as salted SHA-256 hashes).`}
+              </p>
+            )}
           </div>
 
           <button
             type="submit"
-            disabled={starting}
-            className="veil-btn-primary mt-8 w-full cursor-pointer inline-flex items-center justify-center gap-2.5 py-3.5 font-archive text-xs tracking-[0.22em] uppercase disabled:opacity-50"
+            disabled={starting || (requirePin && missingPinCount > 0)}
+            className="veil-btn-primary mt-8 w-full cursor-pointer inline-flex items-center justify-center gap-2.5 py-3.5 font-archive text-xs tracking-[0.22em] uppercase disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Play className="h-4 w-4" />
             <span>
@@ -381,6 +521,60 @@ export const LocalSetupView: React.FC<LocalSetupViewProps> = ({
           </button>
         </div>
       </form>
+
+      {/* Overwrite Saved Local Game Confirmation Modal */}
+      {showOverwriteConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="dossier-sheet w-full max-w-md border-[#8C2733]/75 p-6">
+            <div className="flex items-center gap-2 font-archive text-xs tracking-wider text-[#E58A94] uppercase">
+              <AlertTriangle className="h-4 w-4" />
+              {locale === 'th' ? 'พบเกมที่บันทึกค้างไว้' : 'EXISTING SAVED SESSION'}
+            </div>
+            <h3 className="mt-3 font-editorial text-2xl text-[#E5DEC9]">
+              {locale === 'th'
+                ? 'เริ่มเกมใหม่ทับเซฟเดิมหรือไม่?'
+                : 'Overwrite Saved Local Game?'}
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-[#CFC5AB]">
+              {locale === 'th'
+                ? 'คุณมีเกม Pass & Play ที่ยังเล่นไม่จบอยู่ในเครื่อง การเริ่มเกมใหม่จะลบความคืบหน้าของเกมเดิมทั้งหมด'
+                : 'You have an unfinished Pass & Play session saved on this device. Starting a new game will erase that progress.'}
+            </p>
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setShowOverwriteConfirm(false)}
+                className="veil-btn-secondary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+              >
+                {locale === 'th' ? 'ยกเลิก' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={onResumeLocalGame}
+                className="veil-btn-secondary cursor-pointer px-4 py-2 font-archive text-xs text-[#C7AB74] uppercase"
+              >
+                {locale === 'th' ? 'เล่นเกมเดิมต่อ' : 'Resume Existing'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const check = validateBeforeStart();
+                  if (check.valid && check.players) {
+                    void executeStart(check.players);
+                  }
+                }}
+                className="veil-btn-primary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+              >
+                {locale === 'th' ? 'ยืนยันทับเซฟเดิม' : 'Overwrite & Start'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

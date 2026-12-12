@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   t,
   type ActionType,
@@ -25,9 +25,13 @@ import {
   AlertTriangle,
   ChevronRight,
   Lock,
+  CheckCircle2,
+  Home,
 } from 'lucide-react';
 import { ArchivalCard } from '../components/ArchivalCard';
 import { PrivacyCurtainModal } from '../components/PrivacyCurtainModal';
+import type { PinVerificationResult } from '../controllers/LocalGameController';
+import { localizeOnlineError } from '../controllers/OnlineGameController';
 import { UI_TEXT, pickText } from '../i18n/translations';
 import { soundEngine, type AudioSettings } from '../audio/SoundEngine';
 
@@ -54,7 +58,7 @@ export interface GameRoomActions {
     cardIdA: string;
     cardIdB: string;
     hypothesis: string;
-  }) => void;
+  }) => { verified: boolean } | void;
   revealCard: (playerId: string, cardId: string) => void;
   revealSecret: (playerId: string) => void;
   submitAction: (input: {
@@ -67,6 +71,7 @@ export interface GameRoomActions {
   submitVote: (playerId: string, optionId: string) => void;
   playAgain: () => void;
   exitGame: () => void;
+  minimizeToHome?: () => void;
 }
 
 interface GameRoomViewProps {
@@ -77,18 +82,23 @@ interface GameRoomViewProps {
   audio: AudioSettings;
   onToggleAudio: () => void;
   /**
-   * Local Pass & Play only: list of players + switcher + PIN verification
+   * Local Pass & Play only: list of players + switcher + salted async PIN verification
    */
   localPlayerSwitcher?: {
     activePlayerId: string;
     allPlayers: { id: string; name: string; hasActed: boolean; hasVoted: boolean }[];
     onSelectPlayer: (playerId: string) => void;
-    verifyPin: (playerId: string, pin: string) => boolean;
+    verifyPin: (playerId: string, pin: string) => Promise<PinVerificationResult>;
+    getPinLockoutStatus: (playerId: string) => {
+      attemptsRemaining: number;
+      lockedUntilMs: number | null;
+    };
   };
   onlineStatus?: {
     connectionStatus: string;
     latencyMs: number | null;
     lastError: string | null;
+    lastErrorCode?: string | null;
     onClaimHost?: () => void;
   };
 }
@@ -195,7 +205,27 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
   const [actionTarget, setActionTarget] = useState('');
   const [actionTargetB, setActionTargetB] = useState('');
   const [actionNote, setActionNote] = useState('');
-  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [feedbackBanner, setFeedbackBanner] = useState<{
+    text: string;
+    tone: 'neutral' | 'verified' | 'warn';
+  } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  // Local Pass & Play secret handoff message shown after auto-locking post-vote / post-action
+  const [localHandoffNotice, setLocalHandoffNotice] = useState<string | null>(null);
+
+  // Confirmation dialogs (exit room, early close vote, early skip action)
+  const [confirmDialog, setConfirmDialog] = useState<
+    null | 'EXIT_GAME' | 'ADVANCE_ACTION' | 'ADVANCE_VOTE'
+  >(null);
+
+  // Pause-aware timer tracking (pauses while Privacy Curtain is open!)
+  const [pausedAccumMs, setPausedAccumMs] = useState(0);
+  const [pauseStartedAt, setPauseStartedAt] = useState<number | null>(null);
+  const [timerExpiredNotified, setTimerExpiredNotified] = useState(false);
+
+  // Track pending online evidence link submission to give verified vs hypothesis feedback
+  const pendingOnlineLinkCountRef = useRef<number | null>(null);
 
   // Sync scenario ambient audio when audio is enabled
   useEffect(() => {
@@ -203,11 +233,56 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
     return () => soundEngine.stopAmbient(false);
   }, [caseInfo.ambientTrack]);
 
-  // Countdown tick
+  // Countdown tick (freezes display automatically when pauseStartedAt !== null)
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Reset pause & timer-expired state whenever phase/round changes
+  useEffect(() => {
+    setPausedAccumMs(0);
+    setPauseStartedAt(null);
+    setTimerExpiredNotified(false);
+    setLocalHandoffNotice(null);
+  }, [view.phase, view.currentRound, view.phaseStartedAt]);
+
+  // Pause timer whenever the Local Privacy Curtain is open
+  const isTimerPaused = pendingCurtainPlayerId !== null;
+  useEffect(() => {
+    if (isTimerPaused) {
+      setPauseStartedAt((prev) => prev ?? Date.now());
+    } else if (pauseStartedAt !== null) {
+      const delta = Math.max(0, Date.now() - pauseStartedAt);
+      setPausedAccumMs((prev) => prev + delta);
+      setPauseStartedAt(null);
+    }
+  }, [isTimerPaused, pauseStartedAt]);
+
+  // Online evidence-link arrival feedback (detects verified vs unconfirmed hypothesis)
+  useEffect(() => {
+    if (mode !== 'ONLINE' || pendingOnlineLinkCountRef.current === null) return;
+    if (view.evidenceLinks.length > pendingOnlineLinkCountRef.current) {
+      pendingOnlineLinkCountRef.current = null;
+      const latest = view.evidenceLinks[view.evidenceLinks.length - 1];
+      if (latest?.verifiedConnectionId) {
+        soundEngine.playPhaseTransition();
+        showToast(
+          locale === 'th'
+            ? '★ ยืนยันความจริงแล้ว! คู่หลักฐานนี้เชื่อมโยงกันจริงในแฟ้มคดี'
+            : '★ TRUTH VERIFIED! These two records form a canonical connection.',
+          'verified'
+        );
+      } else {
+        showToast(
+          locale === 'th'
+            ? 'บันทึกเป็นสมมติฐานบนกระดานแล้ว (ยังไม่ตรงคู่หลักฐานที่ยืนยันความจริง — ลองคู่อื่นหรือใช้การกระทำ Observe เพื่อรับคำใบ้)'
+            : 'Saved as an unverified hypothesis (not a canonical Truth pair — try another pairing or use Observe for a hint).',
+          'neutral'
+        );
+      }
+    }
+  }, [view.evidenceLinks, mode, locale]);
 
   // Auto-switch helpful tab when Phase advances
   useEffect(() => {
@@ -239,6 +314,23 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
     }
   }, [allowedActions, selectedAction]);
 
+  const effectiveNowMs = pauseStartedAt ?? nowMs;
+  const elapsedSeconds = Math.max(
+    0,
+    Math.floor((effectiveNowMs - view.phaseStartedAt - pausedAccumMs) / 1000)
+  );
+  const remainingSeconds = Math.max(0, view.phaseDurationSeconds - elapsedSeconds);
+  const isPhaseTimeUp =
+    view.phase !== 'ENDED' && remainingSeconds === 0 && !isTimerPaused;
+
+  // Chime once when suggested phase pace reaches 00:00
+  useEffect(() => {
+    if (isPhaseTimeUp && !timerExpiredNotified) {
+      setTimerExpiredNotified(true);
+      soundEngine.playMessageChime();
+    }
+  }, [isPhaseTimeUp, timerExpiredNotified]);
+
   // If ENDED -> lazy-load & render THE TRUTH FILE!
   if (view.phase === 'ENDED' && view.truthFile) {
     return (
@@ -261,10 +353,6 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
     );
   }
 
-  const remainingSeconds = Math.max(
-    0,
-    view.phaseDurationSeconds - Math.floor((nowMs - view.phaseStartedAt) / 1000)
-  );
   const mins = Math.floor(remainingSeconds / 60);
   const secs = remainingSeconds % 60;
 
@@ -276,6 +364,7 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
       localPlayerSwitcher.onSelectPlayer(playerId);
     }
     if (switchTab) setActiveTab(switchTab);
+    setLocalHandoffNotice(null);
     setLocalPrivacyUnlockedFor(null);
     setPendingCurtainPlayerId(playerId);
   };
@@ -286,9 +375,18 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
     setActiveTab('TABLE');
   };
 
-  const showToast = (msg: string) => {
-    setFeedbackBanner(msg);
-    window.setTimeout(() => setFeedbackBanner(null), 3500);
+  const showToast = (
+    text: string,
+    tone: 'neutral' | 'verified' | 'warn' = 'neutral'
+  ) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setFeedbackBanner({ text, tone });
+    toastTimerRef.current = window.setTimeout(() => {
+      setFeedbackBanner(null);
+      toastTimerRef.current = null;
+    }, 5200);
   };
 
   const handlePinSubmit = (e: React.FormEvent) => {
@@ -306,7 +404,10 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
       soundEngine.playDocumentTurn();
       showToast(locale === 'th' ? 'ปักหมุดลงกระดานเวลาแล้ว' : 'Pinned to Shared Timeline');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to pin');
+      showToast(
+        err instanceof Error ? err.message : 'Unable to pin',
+        'warn'
+      );
     }
   };
 
@@ -316,26 +417,49 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
       showToast(
         locale === 'th'
           ? 'เลือกหลักฐานที่แตกต่างกัน 2 ชิ้นเพื่อเชื่อมโยง'
-          : 'Select two different public cards to link'
+          : 'Select two different public cards to link',
+        'warn'
       );
       return;
     }
     try {
-      actions.linkEvidence({
+      if (mode === 'ONLINE') {
+        pendingOnlineLinkCountRef.current = view.evidenceLinks.length;
+      }
+      const res = actions.linkEvidence({
         playerId: view.self.id,
         cardIdA: linkCardA,
         cardIdB: linkCardB,
-        hypothesis: linkHypothesis || 'Linked on Investigation Board',
+        hypothesis: linkHypothesis.trim() || (locale === 'th' ? 'ตั้งสมมติฐานบนกระดานสืบสวน' : 'Linked on Investigation Board'),
       });
       setLinkHypothesis('');
-      soundEngine.playCardOpen();
-      showToast(
-        locale === 'th'
-          ? 'บันทึกความเชื่อมโยงบนกระดานหลักฐานแล้ว'
-          : 'Evidence link recorded on board'
-      );
+      if (res && typeof res === 'object') {
+        if (res.verified) {
+          soundEngine.playPhaseTransition();
+          showToast(
+            locale === 'th'
+              ? '★ ยืนยันความจริงแล้ว! คู่หลักฐานนี้เชื่อมโยงกันจริงในแฟ้มคดี'
+              : '★ TRUTH VERIFIED! These two records form a canonical connection.',
+            'verified'
+          );
+        } else {
+          soundEngine.playCardOpen();
+          showToast(
+            locale === 'th'
+              ? 'บันทึกเป็นสมมติฐานบนกระดานแล้ว (ยังไม่ตรงคู่หลักฐานที่ยืนยันความจริง — ลองคู่อื่นหรือใช้การกระทำ Observe เพื่อรับคำใบ้)'
+              : 'Saved as an unverified hypothesis (not a canonical Truth pair — try another pairing or use Observe for a hint).',
+            'neutral'
+          );
+        }
+      } else {
+        soundEngine.playCardOpen();
+      }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to link');
+      pendingOnlineLinkCountRef.current = null;
+      showToast(
+        err instanceof Error ? err.message : 'Unable to link',
+        'warn'
+      );
     }
   };
 
@@ -352,7 +476,10 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
       setMsgContent('');
       soundEngine.playMessageChime();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Message blocked');
+      showToast(
+        err instanceof Error ? err.message : 'Message blocked',
+        'warn'
+      );
     }
   };
 
@@ -367,14 +494,30 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
         note: actionNote || undefined,
       });
       setActionNote('');
+      setActionTarget('');
+      setActionTargetB('');
       soundEngine.playVoteStamp();
-      showToast(
-        locale === 'th'
-          ? 'บันทึกการกระทำรอบนี้เรียบร้อยแล้ว'
-          : 'Action committed for this round'
-      );
+      if (mode === 'LOCAL') {
+        // Auto-lock immediately after submitting so the next player never sees the chosen action!
+        setLocalPrivacyUnlockedFor(null);
+        setLocalHandoffNotice(
+          locale === 'th'
+            ? `บันทึกการกระทำลับของ ${view.self.name} เรียบร้อยแล้ว และซ่อนหน้าจออัตโนมัติ — ส่งเครื่องให้ผู้เล่นคนถัดไปได้เลย`
+            : `${view.self.name}'s private action is sealed and hidden — pass the device to the next player.`
+        );
+      } else {
+        showToast(
+          locale === 'th'
+            ? 'บันทึกการกระทำรอบนี้เรียบร้อยแล้ว'
+            : 'Action committed for this round',
+          'verified'
+        );
+      }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Action rejected');
+      showToast(
+        err instanceof Error ? err.message : 'Action rejected',
+        'warn'
+      );
     }
   };
 
@@ -382,14 +525,51 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
     try {
       actions.submitVote(view.self.id, optionId);
       soundEngine.playVoteStamp();
-      showToast(locale === 'th' ? 'ส่งคะแนนโหวตแล้ว' : 'Ballot cast');
+      if (mode === 'LOCAL') {
+        // Immediately lock & clear any vote highlight so the next player cannot peek!
+        setLocalPrivacyUnlockedFor(null);
+        setLocalHandoffNotice(
+          locale === 'th'
+            ? `ลงคะแนนลับของ ${view.self.name} เรียบร้อยแล้ว และล้างหน้าจอทันที — ส่งเครื่องให้ผู้เล่นคนถัดไปได้เลย`
+            : `${view.self.name}'s secret ballot is sealed and cleared — pass the device to the next player.`
+        );
+      } else {
+        showToast(
+          locale === 'th' ? 'ส่งคะแนนโหวตลับเรียบร้อยแล้ว' : 'Secret ballot cast',
+          'verified'
+        );
+      }
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Vote failed');
+      showToast(
+        err instanceof Error ? err.message : 'Vote failed',
+        'warn'
+      );
     }
   };
 
   const actedCount = view.players.filter((p) => p.hasActedThisRound).length;
   const votedCount = view.currentVote?.totalVotesCast ?? 0;
+
+  const handleRequestAdvancePhase = () => {
+    if (view.phase === 'ACTION' && actedCount < view.players.length) {
+      setConfirmDialog('ADVANCE_ACTION');
+      return;
+    }
+    if (view.phase === 'VOTING' && votedCount < view.players.length) {
+      setConfirmDialog('ADVANCE_VOTE');
+      return;
+    }
+    actions.advancePhase();
+  };
+
+  const localizedOnlineError =
+    onlineStatus?.lastError || onlineStatus?.lastErrorCode
+      ? localizeOnlineError(
+          onlineStatus.lastErrorCode,
+          onlineStatus.lastError,
+          locale
+        )
+      : null;
   const crisisBlocksPrivate = view.activeCrisis?.rule === 'BLOCK_PRIVATE_MESSAGES';
   const evidenceCardsPublic = view.publicCards.filter((c) => c.type === 'EVIDENCE');
   const pendingPlayerObj = localPlayerSwitcher?.allPlayers.find(
@@ -406,6 +586,9 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
           requirePin={view.settings.requireLocalPin}
           darkScreen={view.settings.darkPrivacyScreen}
           countdownSeconds={view.settings.privacyCountdownSeconds}
+          initialLockStatus={localPlayerSwitcher.getPinLockoutStatus(
+            pendingCurtainPlayerId
+          )}
           onVerifyPin={(pin) =>
             localPlayerSwitcher.verifyPin(pendingCurtainPlayerId, pin)
           }
@@ -421,35 +604,218 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
         />
       )}
 
+      {/* CONFIRMATION DIALOGS (Exit / Early Action Skip / Early Vote Closure) */}
+      {confirmDialog && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="dossier-sheet w-full max-w-md border-[#942A36] p-6">
+            <div className="flex items-center gap-2 font-archive text-xs tracking-widest text-[#E58A94] uppercase">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>
+                {confirmDialog === 'EXIT_GAME'
+                  ? locale === 'th'
+                    ? 'ยืนยันการออกจากหน้าเกม'
+                    : 'CONFIRM EXIT'
+                  : confirmDialog === 'ADVANCE_VOTE'
+                    ? locale === 'th'
+                      ? 'ยืนยันปิดหีบโหวตก่อนครบทุกคน'
+                      : 'CLOSE BALLOT EARLY?'
+                    : locale === 'th'
+                      ? 'ยืนยันข้ามเฟสการกระทำก่อนครบทุกคน'
+                      : 'ADVANCE BEFORE ALL ACTED?'}
+              </span>
+            </div>
+
+            {confirmDialog === 'ADVANCE_ACTION' && (
+              <>
+                <h2 className="mt-2 font-editorial text-2xl text-[#E5DEC9]">
+                  {locale === 'th'
+                    ? `ส่งการกระทำแล้ว ${actedCount}/${view.players.length} คน`
+                    : `${actedCount}/${view.players.length} Actions Committed`}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#CFC5AB]">
+                  {locale === 'th'
+                    ? 'ยังมีผู้เล่นที่ยังไม่ได้เลือกการกระทำในรอบนี้ หากเลื่อนเข้าสู่เฟสโหวตตอนนี้ ผู้เล่นที่ยังไม่ส่งจะเสียสิทธิ์การกระทำของรอบนี้ทันที'
+                    : 'Some players have not committed an action yet. Proceeding to Voting now forfeits their action for this round.'}
+                </p>
+                <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDialog(null)}
+                    className="veil-btn-secondary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+                  >
+                    {locale === 'th' ? 'รอผู้เล่นก่อน' : 'Wait for Players'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDialog(null);
+                      actions.advancePhase();
+                    }}
+                    className="veil-btn-primary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+                  >
+                    {locale === 'th' ? 'ยืนยันเข้าสู่เฟสโหวต' : 'Proceed to Voting'}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {confirmDialog === 'ADVANCE_VOTE' && (
+              <>
+                <h2 className="mt-2 font-editorial text-2xl text-[#E5DEC9]">
+                  {locale === 'th'
+                    ? `ลงคะแนนแล้ว ${votedCount}/${view.players.length} คน`
+                    : `${votedCount}/${view.players.length} Ballots Cast`}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#CFC5AB]">
+                  {locale === 'th'
+                    ? 'ยังมีผู้เล่นที่ยังไม่ได้ลงคะแนน หากปิดหีบโหวตตอนนี้ระบบจะนับเฉพาะเสียงที่ส่งเข้ามาแล้ว (ผู้ที่ยังไม่โหวตถือว่างดออกเสียง)'
+                    : 'Not everyone has voted yet. Resolving now counts only submitted ballots and treats remaining players as abstaining.'}
+                </p>
+                <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDialog(null)}
+                    className="veil-btn-secondary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+                  >
+                    {locale === 'th' ? 'รอให้โหวตครบก่อน' : 'Keep Ballot Open'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDialog(null);
+                      actions.advancePhase();
+                    }}
+                    className="veil-btn-primary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+                  >
+                    {locale === 'th' ? 'ยืนยันปิดหีบและสรุปผล' : 'Close & Resolve Vote'}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {confirmDialog === 'EXIT_GAME' && mode === 'ONLINE' && (
+              <>
+                <h2 className="mt-2 font-editorial text-2xl text-[#E5DEC9]">
+                  {locale === 'th'
+                    ? 'คุณต้องการพักหน้าจอหรือออกจากห้องถาวร?'
+                    : 'Leave Room or Return Home Safely?'}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#CFC5AB]">
+                  {locale === 'th'
+                    ? 'หากกด "ออกจากห้องถาวร" กลางเกม ข้อมูลเซสชันจะถูกล้างและคุณจะไม่สามารถกลับเข้าห้องเดิมได้ (ตัวละครจะค้างสถานะ OFFLINE) หากต้องการแค่พักหน้าจอ เลือก "กลับหน้าแรกโดยยังอยู่ในห้อง"'
+                    : 'Leaving permanently mid-game clears your session token so you cannot rejoin and leaves your seat offline. To step away safely, return home while keeping your seat active.'}
+                </p>
+                <div className="mt-6 flex flex-col gap-2.5">
+                  {actions.minimizeToHome && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDialog(null);
+                        actions.minimizeToHome?.();
+                      }}
+                      className="veil-btn-secondary w-full cursor-pointer inline-flex items-center justify-center gap-2 py-2.5 font-archive text-xs uppercase"
+                    >
+                      <Home className="h-3.5 w-3.5 text-[#C7AB74]" />
+                      <span>
+                        {locale === 'th'
+                          ? 'กลับหน้าแรก (ยังคงอยู่ในห้อง — กลับมาเล่นต่อได้)'
+                          : 'Go Home (Keep Seat & Rejoin Anytime)'}
+                      </span>
+                    </button>
+                  )}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDialog(null)}
+                      className="veil-btn-primary cursor-pointer py-2.5 font-archive text-xs uppercase"
+                    >
+                      {locale === 'th' ? 'อยู่ในห้องต่อ' : 'Stay in Room'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDialog(null);
+                        actions.exitGame();
+                      }}
+                      className="cursor-pointer border border-[#942A36] bg-[#261013] py-2.5 font-archive text-xs text-[#F4C4C9] uppercase hover:bg-[#6E1F28]"
+                    >
+                      {locale === 'th' ? 'ออกจากห้องถาวร' : 'Leave Permanently'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {confirmDialog === 'EXIT_GAME' && mode === 'LOCAL' && (
+              <>
+                <h2 className="mt-2 font-editorial text-2xl text-[#E5DEC9]">
+                  {locale === 'th'
+                    ? 'กลับสู่หน้าแรกของ VEIL?'
+                    : 'Return to Home Screen?'}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-[#CFC5AB]">
+                  {locale === 'th'
+                    ? 'ความคืบหน้าเกมบนเครื่องเดียวถูกบันทึกไว้อัตโนมัติแล้ว คุณสามารถกด "เล่นต่อจากเดิม" ได้จากหน้าเมนูหลักหรือหน้าตั้งค่า'
+                    : 'Your Local Pass & Play progress is automatically saved in this browser. You can resume anytime from the Main Menu.'}
+                </p>
+                <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDialog(null)}
+                    className="veil-btn-secondary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+                  >
+                    {locale === 'th' ? 'เล่นต่อ' : 'Keep Playing'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDialog(null);
+                      actions.exitGame();
+                    }}
+                    className="veil-btn-primary cursor-pointer px-4 py-2 font-archive text-xs uppercase"
+                  >
+                    {locale === 'th' ? 'กลับหน้าแรก' : 'Return Home'}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* TOP HUD BAR */}
       <header className="sticky top-0 z-30 border-b border-[#A98C57]/25 bg-[#0E0D11]/95 backdrop-blur-md">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="border border-[#A98C57]/45 bg-[#141417] px-2.5 py-1 font-archive text-[11px] tracking-widest text-[#C7AB74]">
+        <div className="mx-auto max-w-7xl px-3 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex items-center justify-between gap-2 sm:gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <span className="shrink-0 whitespace-nowrap border border-[#A98C57]/45 bg-[#141417] px-2 py-1 font-archive text-[10px] tracking-wider text-[#C7AB74] sm:px-2.5 sm:text-[11px] sm:tracking-widest">
                 {caseInfo.code}
               </span>
-              <div>
-                <h1 className="font-editorial text-lg leading-tight text-[#E5DEC9] sm:text-xl">
+              <div className="min-w-0">
+                <h1 className="truncate font-editorial text-base leading-tight text-[#E5DEC9] sm:text-xl">
                   {t(caseInfo.title, locale)}
                 </h1>
-                <p className="font-archive text-[11px] text-[#8A857C]">
-                  {locale === 'th' ? `รอบที่ ${view.currentRound}/${view.totalRounds}` : `ROUND ${view.currentRound}/${view.totalRounds}`} ·{' '}
+                <p className="truncate font-archive text-[10px] text-[#8A857C] sm:text-[11px]">
+                  {locale === 'th' ? `รอบ ${view.currentRound}/${view.totalRounds}` : `R${view.currentRound}/${view.totalRounds}`} ·{' '}
                   <span className="text-[#C7AB74]">
                     {pickText(UI_TEXT.phases[view.phase], locale)}
                   </span>
                   {mode === 'ONLINE' && view.roomCode && (
-                    <span> · ROOM {view.roomCode}</span>
+                    <span> · {view.roomCode}</span>
                   )}
                   {mode === 'LOCAL' && (
-                    <span> · {locale === 'th' ? 'โหมดเครื่องเดียว (ออฟไลน์)' : 'LOCAL OFFLINE'}</span>
+                    <span className="hidden sm:inline"> · {locale === 'th' ? 'ออฟไลน์เครื่องเดียว' : 'LOCAL OFFLINE'}</span>
                   )}
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Tension & Trust compact archival indicators */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+              {/* Tension & Trust compact archival indicators (Desktop) */}
               <div className="hidden items-center gap-3 border border-[#A98C57]/20 bg-[#141417] px-3 py-1.5 font-archive text-[11px] md:flex">
                 <span className="inline-flex items-center gap-1.5 text-[#E39AA2]">
                   <Flame className="h-3.5 w-3.5" />
@@ -462,19 +828,45 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                 </span>
               </div>
 
-              {/* Phase Timer */}
-              <div className="inline-flex items-center gap-1.5 border border-[#A98C57]/35 bg-[#141417] px-3 py-1.5 font-archive text-xs text-[#E5DEC9]">
-                <Clock className="h-3.5 w-3.5 text-[#C7AB74]" />
+              {/* Phase Suggested Pace Timer */}
+              <div
+                className={`inline-flex items-center gap-1.5 border px-2 py-1.5 font-archive text-[11px] sm:px-3 sm:text-xs ${
+                  isTimerPaused
+                    ? 'border-[#A98C57]/35 bg-[#141417] text-[#8A857C]'
+                    : isPhaseTimeUp
+                      ? 'border-amber-400/80 bg-amber-950/60 text-amber-200'
+                      : 'border-[#A98C57]/35 bg-[#141417] text-[#E5DEC9]'
+                }`}
+                title={
+                  locale === 'th'
+                    ? 'เวลาแนะนำของเฟส (หยุดอัตโนมัติระหว่างม่านบังตา — Host เป็นผู้เลื่อนเฟส)'
+                    : 'Suggested phase pace (auto-pauses behind Privacy Curtain — Host advances)'
+                }
+              >
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#C7AB74]" />
                 <span>
                   {String(mins).padStart(2, '0')}:{String(secs).padStart(2, '0')}
+                </span>
+                <span className="hidden text-[10px] text-[#8A857C] lg:inline">
+                  {isTimerPaused
+                    ? locale === 'th'
+                      ? 'พัก'
+                      : 'PAUSED'
+                    : isPhaseTimeUp
+                      ? locale === 'th'
+                        ? 'ครบเวลา'
+                        : 'TIME'
+                      : locale === 'th'
+                        ? 'แนะนำ'
+                        : 'PACE'}
                 </span>
               </div>
 
               <button
                 type="button"
                 onClick={onToggleAudio}
-                className="cursor-pointer border border-[#A98C57]/30 bg-[#141417] p-2 text-[#CFC5AB] hover:border-[#C7AB74]"
-                aria-label="Toggle Sound"
+                className="cursor-pointer border border-[#A98C57]/30 bg-[#141417] p-1.5 text-[#CFC5AB] hover:border-[#C7AB74] sm:p-2"
+                aria-label={locale === 'th' ? 'เปิดหรือปิดเสียงบรรยากาศ' : 'Toggle Sound'}
               >
                 {audio.enabled && !audio.muted ? (
                   <Volume2 className="h-4 w-4 text-[#C7AB74]" />
@@ -485,8 +877,9 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
 
               <button
                 type="button"
-                onClick={actions.exitGame}
-                className="cursor-pointer inline-flex items-center gap-1.5 border border-[#8C2733]/60 px-2.5 py-1.5 font-archive text-[11px] text-[#E5B8BE] hover:bg-[#6E1F28]/40"
+                onClick={() => setConfirmDialog('EXIT_GAME')}
+                aria-label={locale === 'th' ? 'ออกจากห้องเกม' : 'Exit Game'}
+                className="cursor-pointer inline-flex items-center gap-1.5 border border-[#8C2733]/60 px-2 py-1.5 font-archive text-[11px] text-[#E5B8BE] hover:bg-[#6E1F28]/40 sm:px-2.5"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{locale === 'th' ? 'ออก' : 'EXIT'}</span>
@@ -494,8 +887,29 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
             </div>
           </div>
 
+          {/* Compact Tension & Trust bar on Mobile (< md) so it never disappears on 375px */}
+          <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#A98C57]/15 pt-1.5 font-archive text-[10px] md:hidden">
+            <span className="inline-flex items-center gap-1 text-[#E39AA2]">
+              <Flame className="h-3 w-3" />
+              {locale === 'th' ? 'ตึงเครียด' : 'TENSION'} {view.tension}%
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#C7AB74]">
+              <Shield className="h-3 w-3" />
+              {locale === 'th' ? 'เชื่อใจ' : 'TRUST'} {view.trust}%
+            </span>
+            <span className="text-[#8A857C]">
+              {isTimerPaused
+                ? locale === 'th'
+                  ? 'พักเวลา'
+                  : 'PAUSED'
+                : locale === 'th'
+                  ? 'เวลาแนะนำ'
+                  : 'PACE'}
+            </span>
+          </div>
+
           {/* 6-Phase Progress Bar */}
-          <div className="mt-3 grid grid-cols-6 gap-1">
+          <div className="mt-2 grid grid-cols-6 gap-1 sm:mt-3">
             {PHASE_ORDER.map((ph, i) => {
               const currentIdx = PHASE_ORDER.indexOf(
                 view.phase as (typeof PHASE_ORDER)[number]
@@ -531,23 +945,47 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
         </div>
       )}
 
+      {/* SUGGESTED PACE TIME-UP REMINDER BANNER */}
+      {isPhaseTimeUp && (
+        <div className="border-b border-amber-500/50 bg-amber-950/45 px-4 py-2 text-center text-xs text-amber-100">
+          <span className="inline-flex items-center gap-2 font-archive">
+            <Clock className="h-3.5 w-3.5 text-amber-300" />
+            {mode === 'LOCAL' || view.self.isHost
+              ? locale === 'th'
+                ? 'ครบเวลาแนะนำของเฟสนี้แล้ว — กดปุ่มเข้าสู่เฟสถัดไปเมื่อวงสืบสวนพร้อม'
+                : 'Suggested phase pace elapsed — advance to the next phase when ready.'
+              : locale === 'th'
+                ? 'ครบเวลาแนะนำของเฟสนี้แล้ว — รอ Host นำเข้าสู่เฟสถัดไป'
+                : 'Suggested phase pace elapsed — awaiting Host to advance.'}
+          </span>
+        </div>
+      )}
+
       {/* ONLINE ERROR / TOAST */}
-      {(feedbackBanner || onlineStatus?.lastError) && (
-        <div className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
-          <div className="border border-[#A98C57]/60 bg-[#1A1812] px-4 py-2.5 text-xs text-[#E5DEC9]">
-            {feedbackBanner || onlineStatus?.lastError}
+      {(feedbackBanner || localizedOnlineError) && (
+        <div className="mx-auto mt-3 max-w-7xl px-3 sm:px-6">
+          <div
+            className={`border px-3.5 py-2.5 text-xs ${
+              feedbackBanner?.tone === 'verified'
+                ? 'border-[#C7AB74] bg-[#1F1C10] text-[#F4E7C1]'
+                : feedbackBanner?.tone === 'warn' || (!feedbackBanner && localizedOnlineError)
+                  ? 'border-[#942A36] bg-[#211013] text-[#F4C4C9]'
+                  : 'border-[#A98C57]/60 bg-[#1A1812] text-[#E5DEC9]'
+            }`}
+          >
+            {feedbackBanner?.text || localizedOnlineError}
           </div>
         </div>
       )}
 
-      {/* LOCAL PASS & PLAY PRIVACY SWITCHER BAR */}
+      {/* LOCAL PASS & PLAY PRIVACY SWITCHER BAR (Compact single-row scrollable on 375px) */}
       {mode === 'LOCAL' && localPlayerSwitcher && (
-        <div className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
-          <div className="dossier-sheet flex flex-col justify-between gap-3 border-[#8C2733]/55 p-3.5 sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 font-archive text-[11px] tracking-wider text-[#C7AB74] uppercase">
-                <Lock className="h-3.5 w-3.5" />
-                {locale === 'th' ? 'โหมดส่งเครื่อง (Pass & Play):' : 'PASS & PLAY SEAT:'}
+        <div className="mx-auto mt-3 max-w-7xl px-3 sm:mt-4 sm:px-6">
+          <div className="dossier-sheet flex flex-col justify-between gap-2.5 border-[#8C2733]/55 p-2.5 sm:flex-row sm:items-center sm:p-3.5">
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <span className="inline-flex shrink-0 items-center gap-1 font-archive text-[10px] tracking-wider text-[#C7AB74] uppercase sm:text-[11px]">
+                <Lock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                {locale === 'th' ? 'ส่งเครื่อง:' : 'SEAT:'}
               </span>
               {localPlayerSwitcher.allPlayers.map((p) => {
                 const isSelected = p.id === view.self.id;
@@ -557,7 +995,7 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => requestLocalUnlock(p.id)}
-                    className={`cursor-pointer border px-2.5 py-1 font-archive text-xs transition-colors ${
+                    className={`shrink-0 whitespace-nowrap cursor-pointer border px-2.5 py-1 font-archive text-xs transition-colors ${
                       isUnlocked
                         ? 'border-[#C7AB74] bg-[#6E1F28] text-[#E5DEC9]'
                         : isSelected
@@ -577,13 +1015,13 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
               <button
                 type="button"
                 onClick={lockLocalPrivacyNow}
-                className="veil-btn-primary cursor-pointer inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 font-archive text-xs uppercase"
+                className="veil-btn-primary shrink-0 cursor-pointer inline-flex items-center justify-center gap-1.5 px-3 py-1.5 font-archive text-[11px] uppercase"
               >
                 <EyeOff className="h-3.5 w-3.5" />
                 <span>{locale === 'th' ? 'ซ่อนข้อมูลลับ / ส่งเครื่อง' : 'Hide & Pass Device'}</span>
               </button>
             ) : (
-              <span className="font-archive text-[11px] text-[#8A857C]">
+              <span className="hidden font-archive text-[11px] text-[#8A857C] sm:inline">
                 {locale === 'th'
                   ? 'กดชื่อผู้เล่นเพื่อเปิดแฟ้มส่วนตัวหลังม่านบังตา'
                   : 'Select a player to unlock their private dossier'}
@@ -594,40 +1032,40 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
       )}
 
       {/* MAIN WORKSPACE TABS & FACILITATOR ADVANCE BAR */}
-      <div className="mx-auto mt-5 max-w-7xl px-4 sm:px-6">
-        <div className="flex flex-col justify-between gap-3 border-b border-[#A98C57]/25 pb-3 lg:flex-row lg:items-center">
-          <div className="flex flex-wrap gap-1.5">
+      <div className="mx-auto mt-3 max-w-7xl px-3 sm:mt-5 sm:px-6">
+        <div className="flex flex-col justify-between gap-2.5 border-b border-[#A98C57]/25 pb-2.5 lg:flex-row lg:items-center lg:pb-3">
+          <div className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1 lg:overflow-visible lg:pb-0">
             {(
               [
                 {
                   id: 'TABLE',
-                  icon: <FileText className="h-3.5 w-3.5" />,
+                  icon: <FileText className="h-3.5 w-3.5 shrink-0" />,
                   th: 'โต๊ะเหตุการณ์',
-                  en: 'Table & Incident',
+                  en: 'Table',
                 },
                 {
                   id: 'BOARD',
-                  icon: <Link2 className="h-3.5 w-3.5" />,
-                  th: `กระดานสืบสวน (${view.publicCards.length})`,
-                  en: `Investigation Board (${view.publicCards.length})`,
+                  icon: <Link2 className="h-3.5 w-3.5 shrink-0" />,
+                  th: `กระดาน (${view.publicCards.length})`,
+                  en: `Board (${view.publicCards.length})`,
                 },
                 {
                   id: 'DOSSIER',
-                  icon: <Eye className="h-3.5 w-3.5" />,
+                  icon: <Eye className="h-3.5 w-3.5 shrink-0" />,
                   th: `แฟ้มส่วนตัว (${view.self.privateCards.length})`,
-                  en: `Private Dossier (${view.self.privateCards.length})`,
+                  en: `Dossier (${view.self.privateCards.length})`,
                 },
                 {
                   id: 'DISCUSSION',
-                  icon: <MessageSquare className="h-3.5 w-3.5" />,
-                  th: `บันทึกสนทนา (${view.messages.length})`,
-                  en: `Discussion (${view.messages.length})`,
+                  icon: <MessageSquare className="h-3.5 w-3.5 shrink-0" />,
+                  th: `สนทนา (${view.messages.length})`,
+                  en: `Chat (${view.messages.length})`,
                 },
                 {
                   id: 'ACTION_VOTE',
-                  icon: view.phase === 'VOTING' ? <Vote className="h-3.5 w-3.5" /> : <Hand className="h-3.5 w-3.5" />,
-                  th: view.phase === 'VOTING' ? 'ลงคะแนนตัดสิน' : 'การกระทำ & โหวต',
-                  en: view.phase === 'VOTING' ? 'Voting Chamber' : 'Actions & Vote',
+                  icon: view.phase === 'VOTING' ? <Vote className="h-3.5 w-3.5 shrink-0" /> : <Hand className="h-3.5 w-3.5 shrink-0" />,
+                  th: view.phase === 'VOTING' ? 'ลงคะแนน' : 'การกระทำ & โหวต',
+                  en: view.phase === 'VOTING' ? 'Voting' : 'Action & Vote',
                 },
               ] as const
             ).map((tab) => (
@@ -647,7 +1085,7 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                   }
                   setActiveTab(tab.id);
                 }}
-                className={`cursor-pointer inline-flex items-center gap-1.5 border px-3.5 py-2 font-archive text-xs transition-colors ${
+                className={`shrink-0 whitespace-nowrap cursor-pointer inline-flex items-center gap-1.5 border px-3 py-1.5 font-archive text-xs transition-colors sm:px-3.5 sm:py-2 ${
                   activeTab === tab.id
                     ? 'border-[#C7AB74] bg-[#6E1F28]/70 text-[#E5DEC9]'
                     : 'border-[#A98C57]/20 bg-[#141417] text-[#CFC5AB] hover:border-[#A98C57]'
@@ -663,8 +1101,10 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
           {(mode === 'LOCAL' || view.self.isHost) && (
             <button
               type="button"
-              onClick={() => actions.advancePhase()}
-              className="veil-btn-primary cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2 font-archive text-xs tracking-wider uppercase"
+              onClick={handleRequestAdvancePhase}
+              className={`veil-btn-primary w-full shrink-0 cursor-pointer inline-flex items-center justify-center gap-2 px-4 py-2 font-archive text-xs tracking-wider uppercase lg:w-auto ${
+                isPhaseTimeUp ? 'ring-2 ring-amber-400/80' : ''
+              }`}
             >
               <span>
                 {view.phase === 'CONSEQUENCE' && view.currentRound >= view.totalRounds
@@ -787,18 +1227,23 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
               <div className="space-y-6">
                 {/* Evidence Linker */}
                 <form onSubmit={handleLinkSubmit} className="dossier-sheet p-5 space-y-4">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="inline-flex items-center gap-2 font-archive text-xs tracking-[0.2em] text-[#C7AB74] uppercase">
                       <Link2 className="h-4 w-4" />
                       {locale === 'th'
                         ? 'เชื่อมโยงคู่หลักฐาน (ทดสอบความจริง)'
                         : 'LINK TWO EVIDENCE CARDS'}
                     </h2>
-                    <span className="font-archive text-[11px] text-[#8A857C]">
+                    <span className="font-archive text-[11px] text-[#C7AB74]">
                       {view.evidenceLinks.filter((l) => l.verifiedConnectionId).length}{' '}
                       {locale === 'th' ? 'เชื่อมโยงที่ยืนยันแล้ว' : 'Verified'}
                     </span>
                   </div>
+                  <p className="text-xs leading-relaxed text-[#8A857C]">
+                    {locale === 'th'
+                      ? 'เลือกหลักฐานหรือความทรงจำ 2 ชิ้นที่เกี่ยวข้องกัน — หากจับคู่ตรงกับความเชื่อมโยงจริงในแฟ้มคดี ระบบจะประทับตรา "ยืนยันความจริงแล้ว ★" ทันที (มิฉะนั้นจะบันทึกเป็นสมมติฐานบนกระดาน — ใช้การกระทำ Observe ในเฟส 4 เพื่อรับคำใบ้คู่หลักฐานได้)'
+                      : 'Pair two public records — matching a canonical Truth link stamps "TRUTH VERIFIED ★" immediately; otherwise it logs as an unverified hypothesis (use Observe in Phase 4 for pairing hints).'}
+                  </p>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <select
@@ -871,12 +1316,20 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                               <span className="font-archive text-[#C7AB74]">
                                 [{cA?.archiveCode ?? lnk.cardIdA}] ↔ [{cB?.archiveCode ?? lnk.cardIdB}]
                               </span>
-                              <span className="font-archive text-[10px] uppercase text-[#E5DEC9]">
+                              <span
+                                className={`font-archive text-[10px] uppercase ${
+                                  lnk.verifiedConnectionId
+                                    ? 'text-[#C7AB74]'
+                                    : 'text-[#8A857C]'
+                                }`}
+                              >
                                 {lnk.verifiedConnectionId
                                   ? locale === 'th'
                                     ? 'ยืนยันความจริงแล้ว ★'
                                     : 'TRUTH VERIFIED ★'
-                                  : lnk.createdByName}
+                                  : locale === 'th'
+                                    ? `สมมติฐาน · ${lnk.createdByName}`
+                                    : `HYPOTHESIS · ${lnk.createdByName}`}
                               </span>
                             </div>
                             {lnk.verifiedInsight ? (
@@ -1330,22 +1783,43 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
             {activeTab === 'ACTION_VOTE' && (
               <div className="space-y-6">
                 {!isLocalPrivateUnlocked ? (
-                  <div className="dossier-sheet p-10 text-center">
-                    <Lock className="mx-auto h-8 w-8 text-[#A98C57]" />
-                    <h2 className="mt-4 font-editorial text-2xl text-[#E5DEC9]">
-                      {locale === 'th'
-                        ? 'ยืนยันตัวตนก่อนเลือกการกระทำหรือโหวต'
-                        : 'Verify Identity Before Acting or Voting'}
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => requestLocalUnlock(view.self.id, 'ACTION_VOTE')}
-                      className="veil-btn-primary mt-5 cursor-pointer px-6 py-2.5 font-archive text-xs uppercase"
-                    >
-                      {locale === 'th'
-                        ? `ปลดล็อกสำหรับ ${view.self.name}`
-                        : `Unlock for ${view.self.name}`}
-                    </button>
+                  <div className="dossier-sheet p-8 text-center sm:p-10">
+                    {localHandoffNotice ? (
+                      <>
+                        <CheckCircle2 className="mx-auto h-9 w-9 text-[#C7AB74]" />
+                        <h2 className="mt-4 font-editorial text-2xl text-[#E5DEC9]">
+                          {locale === 'th'
+                            ? 'บันทึกข้อมูลลับและซ่อนหน้าจอแล้ว'
+                            : 'Sealed & Hidden for Next Player'}
+                        </h2>
+                        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#CFC5AB]">
+                          {localHandoffNotice}
+                        </p>
+                        <p className="mt-3 font-archive text-[11px] text-[#8A857C]">
+                          {locale === 'th'
+                            ? 'ให้ผู้เล่นคนถัดไปกดเลือกชื่อของตนเองที่แถบ "ส่งเครื่อง" ด้านบน'
+                            : 'Next player: tap your own name in the Pass & Play bar above.'}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="mx-auto h-8 w-8 text-[#A98C57]" />
+                        <h2 className="mt-4 font-editorial text-2xl text-[#E5DEC9]">
+                          {locale === 'th'
+                            ? 'ยืนยันตัวตนก่อนเลือกการกระทำหรือโหวต'
+                            : 'Verify Identity Before Acting or Voting'}
+                        </h2>
+                        <button
+                          type="button"
+                          onClick={() => requestLocalUnlock(view.self.id, 'ACTION_VOTE')}
+                          className="veil-btn-primary mt-5 cursor-pointer px-6 py-2.5 font-archive text-xs uppercase"
+                        >
+                          {locale === 'th'
+                            ? `ปลดล็อกสำหรับ ${view.self.name}`
+                            : `Unlock for ${view.self.name}`}
+                        </button>
+                      </>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -1583,7 +2057,10 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
 
                         <div className="space-y-2.5">
                           {view.currentVote.options.map((opt) => {
-                            const isMyPick = view.self.myVoteOptionId === opt.id;
+                            // Never highlight previous pick in Local Pass & Play so next player cannot peek!
+                            const showMyPick =
+                              mode === 'ONLINE' &&
+                              view.self.myVoteOptionId === opt.id;
                             const count = view.currentVote?.tally?.[opt.id];
                             return (
                               <button
@@ -1592,9 +2069,11 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                                 disabled={view.self.hasVotedThisRound}
                                 onClick={() => handleCastVote(opt.id)}
                                 className={`w-full cursor-pointer border p-4 text-left transition-colors disabled:cursor-default ${
-                                  isMyPick
+                                  showMyPick
                                     ? 'border-[#C7AB74] bg-[#6E1F28]/65 text-[#E5DEC9]'
-                                    : 'border-[#A98C57]/25 bg-[#0E0D11] text-[#CFC5AB] hover:border-[#C7AB74]'
+                                    : view.self.hasVotedThisRound
+                                      ? 'border-[#A98C57]/15 bg-[#0C0B0E] text-[#8A857C] opacity-75'
+                                      : 'border-[#A98C57]/25 bg-[#0E0D11] text-[#CFC5AB] hover:border-[#C7AB74]'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2">
@@ -1621,10 +2100,12 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                               type="button"
                               disabled={view.self.hasVotedThisRound}
                               onClick={() => handleCastVote('ABSTAIN')}
-                              className={`w-full cursor-pointer border p-3 text-left font-archive text-xs uppercase ${
-                                view.self.myVoteOptionId === 'ABSTAIN'
+                              className={`w-full cursor-pointer border p-3 text-left font-archive text-xs uppercase disabled:cursor-default ${
+                                mode === 'ONLINE' && view.self.myVoteOptionId === 'ABSTAIN'
                                   ? 'border-[#C7AB74] bg-[#24232A] text-[#E5DEC9]'
-                                  : 'border-[#A98C57]/20 bg-[#0B0B0D] text-[#8A857C] hover:border-[#A98C57]'
+                                  : view.self.hasVotedThisRound
+                                    ? 'border-[#A98C57]/15 bg-[#0B0B0D] text-[#8A857C] opacity-75'
+                                    : 'border-[#A98C57]/20 bg-[#0B0B0D] text-[#8A857C] hover:border-[#A98C57]'
                               }`}
                             >
                               {locale === 'th' ? 'งดออกเสียง (Abstain)' : 'Abstain'}
@@ -1695,16 +2176,37 @@ export const GameRoomView: React.FC<GameRoomViewProps> = ({
                           </span>
                         )}
                       </span>
-                      <span className="font-archive text-[10px] text-[#8A857C]">
+                      <span
+                        className={`font-archive text-[10px] ${
+                          mode === 'ONLINE' && !p.isConnected
+                            ? 'text-amber-400'
+                            : (view.phase === 'ACTION' && p.hasActedThisRound) ||
+                                (view.phase === 'VOTING' && p.hasVotedThisRound)
+                              ? 'text-[#C7AB74]'
+                              : 'text-[#8A857C]'
+                        }`}
+                      >
                         {p.status === 'OBSERVING'
                           ? p.postIncidentRole
                           : view.phase === 'ACTION' && p.hasActedThisRound
-                            ? 'ACTED ✓'
+                            ? locale === 'th'
+                              ? 'ทำแล้ว ✓'
+                              : 'ACTED ✓'
                             : view.phase === 'VOTING' && p.hasVotedThisRound
-                              ? 'VOTED ✓'
-                              : p.isConnected
-                                ? 'ONLINE'
-                                : 'OFFLINE'}
+                              ? locale === 'th'
+                                ? 'โหวตแล้ว ✓'
+                                : 'VOTED ✓'
+                              : mode === 'LOCAL'
+                                ? localPrivacyUnlockedFor === p.id
+                                  ? locale === 'th'
+                                    ? 'กำลังถือเครื่อง'
+                                    : 'ACTIVE'
+                                  : locale === 'th'
+                                    ? 'ประจำที่นั่ง'
+                                    : 'SEATED'
+                                : p.isConnected
+                                  ? 'ONLINE'
+                                  : 'OFFLINE'}
                       </span>
                     </div>
                     {p.characterName && (
